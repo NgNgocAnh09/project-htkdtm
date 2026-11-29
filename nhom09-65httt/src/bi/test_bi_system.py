@@ -22,9 +22,14 @@ def run_tests():
     required_files = [
         os.path.join(NHOM_DIR, 'docs', 'BaoCao_BI_Khanh.docx'),
         os.path.join(NHOM_DIR, 'docs', 'BaoCao_BI_Khanh.md'),
+        os.path.join(NHOM_DIR, 'src', 'bi', 'README.md'),
+        os.path.join(NHOM_DIR, 'src', 'bi', 'requirements.txt'),
         os.path.join(NHOM_DIR, 'src', 'bi', 'bi_queries.sql'),
         os.path.join(NHOM_DIR, 'src', 'bi', 'dashboard_export_superset.json'),
         os.path.join(NHOM_DIR, 'src', 'bi', 'BI_DECISION_GUIDE.md'),
+        os.path.join(NHOM_DIR, 'src', 'bi', 'dashboard_preview.html'),
+        os.path.join(NHOM_DIR, 'src', 'bi', 'dashboard_streamlit.py'),
+        os.path.join(NHOM_DIR, 'src', 'bi', 'docker-compose-superset.yml'),
         os.path.join(NHOM_DIR, 'src', 'reports', 'bi', 'bi_data_audit_report.json')
     ]
     missing = [f for f in required_files if not os.path.exists(f)]
