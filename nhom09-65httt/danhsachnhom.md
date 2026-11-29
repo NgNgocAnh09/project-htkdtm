@@ -17,7 +17,7 @@
 |  2  | Nguyễn Minh Phú     |  2351160540  |    65HTTT     | Thành viên  | AI / NLP Specialist: Xây dựng mô hình NLP (PhoBERT) phân loại kịch bản lừa đảo từ bài viết           |        20%         | minhphu025405@gmail.com     |
 |  3  | Trần Quang Thịnh    |  2351160555  |    65HTTT     | Thành viên  | Machine Learning Engineer: Trích xuất đặc trưng và huấn luyện mô hình phát hiện URL Phishing         |        20%         | c@student.edu.vn            |
 |  4  | Lê Duy Khánh        |  2351160532  |    65HTTT     | Thành viên  | BI & Visualization Developer: Thiết kế, xây dựng hệ thống Dashboard Apache Superset & đối soát số liệu |        20%         | zerokun121@gmail.com        |
-|  5  | Đặng Thị Thu Hương  |  2351160527  |    65HTTT     | Thành viên  | Web App Developer & Integrator: Phát triển Web Application tra cứu URL an toàn & tích hợp hệ thống   |        20%         | b@student.edu.vn            |
+|  5  | Đặng Thị Thu Hương  |  2351160527  |    65HTTT     | Thành viên  | Web App Developer & System Integrator: Ứng dụng tra cứu URL an toàn, rule-based, tích hợp mô hình ML, Dashboard BI và nhật ký kiểm thử mạng |        20%         | huongdang2k5@gmail.com     |
 
 ---
 
