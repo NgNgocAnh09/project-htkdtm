@@ -17,6 +17,22 @@ python ml_url/train.py
 python ml_url/predict.py "hxxp://vietcombank-xacminh[.]top/login"
 ```
 
+## Kiểm tra hàng loạt nhiều URL
+```bash
+# File .txt mỗi dòng 1 URL (xem mẫu ml_url/vi_du/danh_sach_url_mau.txt)
+python ml_url/predict_batch.py ml_url/vi_du/danh_sach_url_mau.txt --out ket_qua.csv
+# Hoặc file .csv có cột chứa URL
+python ml_url/predict_batch.py du_lieu.csv --cot url --out ket_qua.csv
+```
+Kết quả được sắp xếp từ mức Cao → Cần kiểm tra → Thấp; URL rỗng/sai định dạng
+được ghi "Không hợp lệ" kèm lý do, không làm dừng cả lô.
+
+## Kiểm thử tự động
+```bash
+pip install pytest
+python -m pytest -q ml_url/test_ml_url.py
+```
+
 ## Bàn giao cho TV5 (web app)
 ```python
 import sys; sys.path.append("src/ml_url")
@@ -28,6 +44,8 @@ kq = check_url(url_nguoi_dung_nhap)
 # kq["khuyen_cao"]     -> lời khuyên hiển thị
 # kq["url_hien_thi"]   -> URL đã che (hxxp, [.]), không bấm được
 ```
+`check_url` ném `ValueError` nếu URL rỗng hoặc không tách được tên miền,
+web app nên bắt lỗi này để hiển thị thông báo cho người dùng.
 Mô hình: `src/models/url_phishing_model.pkl` (LightGBM, 33 đặc trưng, ngưỡng 0,5).
 
 ## An toàn
