@@ -20,7 +20,7 @@ import joblib
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from url_features import defang, explain, extract_features  # noqa: E402
+from url_features import defang, explain, extract_features, parse, refang  # noqa: E402
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           "models", "url_phishing_model.pkl")
@@ -34,6 +34,25 @@ def _load():
     return _bundle
 
 
+def validate_url(url) -> str:
+    """
+    Kiểm tra và chuẩn hóa chuỗi URL đầu vào trước khi đưa vào mô hình.
+
+    - Bỏ khoảng trắng thừa ở hai đầu.
+    - Báo lỗi ValueError nếu chuỗi rỗng, không phải chuỗi, hoặc không tách
+      được tên miền (host), tránh việc mô hình chấm "Thấp" cho đầu vào rác.
+    """
+    if url is None or not isinstance(url, str):
+        raise ValueError("URL phải là một chuỗi ký tự.")
+    url = url.strip()
+    if not url:
+        raise ValueError("URL rỗng, vui lòng nhập URL cần kiểm tra.")
+    _, _, host, _ = parse(url)
+    if not host:
+        raise ValueError("Không tách được tên miền từ URL đã nhập.")
+    return url
+
+
 def check_url(url: str) -> dict:
     """
     Trả về:
@@ -43,7 +62,10 @@ def check_url(url: str) -> dict:
       bang_chung   : danh sách dấu hiệu ký tự tìm thấy trong URL
       khuyen_cao   : lời khuyên kiểm tra thêm
       dac_trung    : giá trị đặc trưng đã trích (để debug / hiển thị chi tiết)
+
+    Ném ValueError nếu URL rỗng hoặc không hợp lệ (xem validate_url).
     """
+    url = validate_url(url)
     b = _load()
     f = extract_features(url)
     X = pd.DataFrame([f])[b["features"]].astype(float)
@@ -63,7 +85,7 @@ def check_url(url: str) -> dict:
               "Vẫn cần cảnh giác nếu trang yêu cầu đăng nhập hoặc chuyển tiền.")
 
     return {
-        "url_hien_thi": defang(url.replace("[.]", ".")),
+        "url_hien_thi": defang(refang(url)),
         "diem_nghi_ngo": round(p, 4),
         "muc_do": muc,
         "bang_chung": explain(url, f),
