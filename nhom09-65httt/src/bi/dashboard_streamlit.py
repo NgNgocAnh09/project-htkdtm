@@ -7,10 +7,12 @@
 import os
 import json
 import pandas as pd
+import streamlit.components.v1 as components
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 REPORTS_DIR = os.path.join(BASE_DIR, 'reports', 'bi')
 DATA_DIR = os.path.join(BASE_DIR, 'data')
+DEFAULT_SUPERSET_URL = "http://localhost:8088/superset/dashboard/htkdtm-nhom09-scam-bi/?standalone=1"
 
 def render_bi_dashboard(st_module=None):
     """
@@ -57,14 +59,28 @@ def render_bi_dashboard(st_module=None):
 
     st.markdown("---")
 
-    # 4 Tabs chuẩn Apache Superset
-    tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    # Tab Superset nhúng trực tiếp + 5 Tab biểu đồ & đối soát
+    tab_live, tab1, tab2, tab3, tab4, tab5 = st.tabs([
+        "🚀 Apache Superset (Trực tiếp)",
         "📈 Trang 1: Tổng quan Xu hướng", 
         "🔍 Trang 2: Phân tích Kịch bản & Mạo danh", 
         "🛡️ Trang 3: Quản trị Dữ liệu & AI Quality", 
         "🌐 Trang 4: Kỹ thuật URL Phishing",
         "📋 Bảng Đối soát Số liệu CSDL"
     ])
+
+    with tab_live:
+        st.subheader("Dashboard Apache Superset Tương tác Trực tiếp")
+        superset_url = st.text_input(
+            "Địa chỉ nhúng Apache Superset Dashboard (chế độ standalone)",
+            value=DEFAULT_SUPERSET_URL,
+            help="Đảm bảo Docker container htkdtm_superset_bi đang chạy trên cổng 8088.",
+        )
+        st.caption(
+            "🔗 Mở toàn màn hình trong tab mới: http://localhost:8088/superset/dashboard/htkdtm-nhom09-scam-bi/ "
+            "(Tài khoản quản trị nếu cần chỉnh sửa: `admin` / `admin`)"
+        )
+        components.iframe(superset_url, height=920, scrolling=True)
 
     with tab1:
         st.subheader("Xu hướng số lượng bài cảnh báo ghi nhận theo tháng và nguồn tin")
