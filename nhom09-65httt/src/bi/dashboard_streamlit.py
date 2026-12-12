@@ -70,7 +70,7 @@ def render_bi_dashboard(st_module=None):
         st.subheader("Xu hướng số lượng bài cảnh báo ghi nhận theo tháng và nguồn tin")
         img1 = os.path.join(REPORTS_DIR, 'chart1_monthly_trend.png')
         if os.path.exists(img1):
-            st.image(img1, use_column_width=True)
+            st.image(img1, width="stretch")
         st.markdown("**Nhận xét:** Lượng bài cảnh báo tăng mạnh trong tháng 11/2026 do cao điểm tuyên truyền an toàn thông tin cuối năm của cơ quan chức năng.")
 
     with tab2:
@@ -79,25 +79,25 @@ def render_bi_dashboard(st_module=None):
         with col_a:
             img2 = os.path.join(REPORTS_DIR, 'chart2_category_distribution.png')
             if os.path.exists(img2):
-                st.image(img2, use_column_width=True)
+                st.image(img2, width="stretch")
         with col_b:
             img3 = os.path.join(REPORTS_DIR, 'chart3_impersonated_orgs_and_channels.png')
             if os.path.exists(img3):
-                st.image(img3, use_column_width=True)
+                st.image(img3, width="stretch")
         st.markdown("🔥 **Kịch bản mới nổi:** Thủ đoạn *Lừa đảo Bất động sản / Nhà ở xã hội* tăng đột biến **+366.7%** trong tháng 11/2026.")
 
     with tab3:
         st.subheader("Giám sát Quản trị Dữ liệu (Governance) và Độ tin cậy Mô hình NLP")
         img4 = os.path.join(REPORTS_DIR, 'chart4_data_quality_and_confidence.png')
         if os.path.exists(img4):
-            st.image(img4, use_column_width=True)
+            st.image(img4, width="stretch")
         st.markdown("✓ Tỷ lệ khử trùng lặp SimHash 64-bit đạt **1.2%** (loại bỏ chính xác 3 bài trùng sự kiện). Độ tin cậy trung bình của PhoBERT đạt **0.86**.")
 
     with tab4:
         st.subheader("Phân tích so sánh đặc trưng Lexical: URL Phishing vs Lành tính")
         img5 = os.path.join(REPORTS_DIR, 'chart5_url_phishing_lexical_analysis.png')
         if os.path.exists(img5):
-            st.image(img5, use_column_width=True)
+            st.image(img5, width="stretch")
         st.markdown("⚠️ URL Phishing có chiều dài trung bình **53.2 ký tự** (gấp 1.3 lần lành tính), Entropy **3.65**, và 42.6% sử dụng từ 2 subdomain trở lên.")
 
     with tab5:
@@ -113,7 +113,7 @@ def render_bi_dashboard(st_module=None):
             {"Chỉ số kiểm toán": "Số URL Phishing có nhãn", "CSDL PostgreSQL": "6.000 URL", "Dashboard BI": "6.000 URL", "Kết luận": "PASSED (Khớp 100%)"},
             {"Chỉ số kiểm toán": "Số URL Lành tính đối chứng", "CSDL PostgreSQL": "7.715 URL", "Dashboard BI": "7.715 URL", "Kết luận": "PASSED (Khớp 100%)"}
         ])
-        st.dataframe(audit_df, use_container_width=True)
+        st.dataframe(audit_df, width="stretch")
 
 if __name__ == '__main__':
     render_bi_dashboard()
