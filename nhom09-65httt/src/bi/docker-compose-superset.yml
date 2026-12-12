@@ -30,8 +30,11 @@ services:
     ports:
       - "8088:8088"
     volumes:
+      - superset_home:/app/superset_home
+      - ./superset_config.py:/app/pythonpath/superset_config.py
       - ./dashboard_export_superset.json:/app/dashboard_export_superset.json
     restart: unless-stopped
 
 volumes:
   pgdata:
+  superset_home:

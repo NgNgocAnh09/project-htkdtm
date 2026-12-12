@@ -1,17 +1,19 @@
 """
-Web App tra cứu URL phishing cho Thành viên 5.
+Web App tra cứu URL phishing, phân tích tin nhắn/bài viết NLP và kho bản tin cảnh báo.
 
-Nguyên tắc an toàn: ứng dụng CHỈ nhận chuỗi URL, trích xuất đặc trưng lexical
-và gọi mô hình ML. Không gọi requests/socket/DNS, không mở URL đích và không
-định tuyến người dùng tới trang đã nhập.
+Nguyên tắc an toàn: ứng dụng CHỈ phân tích chuỗi ký tự offline và gọi mô hình ML/NLP.
+Không gọi requests/socket/DNS, không mở URL đích và không định tuyến người dùng
+tới trang nghi ngờ.
 """
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import pandas as pd
 import streamlit as st
 
 SRC_DIR = Path(__file__).resolve().parents[1]
@@ -19,6 +21,10 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from ml_url.predict import check_url  # noqa: E402
+# pyrefly: ignore[missing-import]
+from nlp.manual_labels import GROUPS  # noqa: E402
+# pyrefly: ignore[missing-import]
+from nlp.predict import classify_article  # noqa: E402
 
 
 OFFICIAL_DOMAINS = {
@@ -34,6 +40,29 @@ BLACKLIST_DOMAINS = {
 }
 
 SUSPICIOUS_EXTENSIONS = {".tk", ".ml", ".ga", ".cf", ".gq", ".top", ".xyz", ".cfd", ".work"}
+
+GROUP_LABEL_MAP = {name: desc for name, desc, _ in GROUPS.values()}
+
+SAMPLE_MESSAGES = {
+    "-- Chọn mẫu thử nhanh --": "",
+    "Giả danh Công an yêu cầu chuyển tiền xác minh": (
+        "Alo tôi là cán bộ Cục Cảnh sát điều tra Bộ Công an. Số CCCD của anh/chị đang liên quan "
+        "đến đường dây rửa tiền. Yêu cầu chuyển ngay 200 triệu đồng vào tài khoản tạm giữ để "
+        "kiểm tra hoặc tải app Dịch vụ công tại hxxp://dichvucong-c06[.]top/app[.]apk."
+    ),
+    "Tin nhắn SMS giả mạo ngân hàng kèm link phishing": (
+        "[Vietcombank] Tai khoan cua quy khach bi tam khoa do dang nhap bat thuong. "
+        "Vui long xac minh ngay tai hxxps://vietcombank-xacminh[.]top/login de tranh mat tien."
+    ),
+    "Tuyển cộng tác viên việc nhẹ lương cao qua Telegram": (
+        "Tuyển cộng tác viên xử lý đơn hàng Shopee tại nhà, hoa hồng 15-20% mỗi đơn, "
+        "nhận tiền ngay sau 5 phút. Liên hệ Telegram @ctv_shopee_2026 để nhận nhiệm vụ."
+    ),
+    "Kêu gọi đầu tư sàn tiền ảo lợi nhuận cao": (
+        "Tham gia nhóm VIP đầu tư Forex và tiền ảo cam kết lợi nhuận 35%/tháng, bao lỗ, "
+        "rút vốn trong 30 giây qua sàn quốc tế."
+    ),
+}
 
 
 def normalize_text_url(value: str) -> str:
@@ -60,6 +89,21 @@ def get_root_domain(host: str) -> str:
     if len(parts) >= 2:
         return ".".join(parts[-2:])
     return host
+
+
+def extract_urls_from_text(text: str) -> list[str]:
+    """Tách chuỗi URL (kể cả dạng đã defang hxxp/[.]) từ văn bản thuần offline."""
+    if not text:
+        return []
+    candidates = re.findall(r"(?:hxxps?|https?)://[^\s<>\"'()]+", text, flags=re.IGNORECASE)
+    seen: set[str] = set()
+    urls: list[str] = []
+    for raw in candidates:
+        cleaned = raw.rstrip(".,;:!?)")
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            urls.append(cleaned)
+    return urls
 
 
 def rule_evaluate(value: str) -> dict:
@@ -148,13 +192,270 @@ def render_url_check(st_module) -> None:
             st_module.json(ml_result["dac_trung"] if ml_result else {})
 
 
-def main() -> None:
-    st.set_page_config(page_title="Cảnh báo URL an toàn", page_icon="🛡️", layout="wide")
+def render_message_analysis(st_module) -> None:
+    st_module.title("💬 Phân tích tin nhắn & nội dung nghi ngờ (NLP)")
+    st_module.caption(
+        "Phân loại nhóm thủ đoạn, trích xuất tổ chức bị giả mạo / kênh liên lạc "
+        "và tự động quét offline các đường link xuất hiện trong tin nhắn."
+    )
 
-    page = st.sidebar.radio("Chức năng", ["Tra cứu URL", "Dashboard BI"])
+    st_module.warning(
+        "Kết quả phân loại chỉ mang tính hỗ trợ nhận diện rủi ro từ mô hình NLP, không thay thế "
+        "kết luận điều tra chính thức. Tuyệt đối không cung cấp mã OTP hoặc chuyển tiền."
+    )
+
+    selected_sample = st_module.selectbox("Chọn mẫu tin nhắn thử nghiệm nhanh (tùy chọn)", list(SAMPLE_MESSAGES.keys()))
+    default_text = SAMPLE_MESSAGES[selected_sample]
+    text_input = st_module.text_area(
+        "Dán nội dung tin nhắn SMS / Zalo / Email hoặc đoạn bài viết cần phân tích",
+        value=default_text,
+        height=150,
+        placeholder="Ví dụ: Nhận cuộc gọi tự xưng công an thông báo liên quan vụ án rửa tiền...",
+    )
+
+    analyze_msg = st_module.button("🧠 Phân tích nội dung", type="primary")
+    if analyze_msg:
+        if not text_input or len(text_input.strip()) < 10:
+            st_module.error("Vui lòng nhập nội dung tối thiểu 10 ký tự để mô hình NLP phân tích.")
+            return
+
+        try:
+            nlp_res = classify_article(text_input, top_k=3)
+        except Exception as exc:
+            st_module.error(f"Không thể chạy mô hình NLP: {exc}")
+            return
+
+        st_module.subheader("Kết quả phân loại kịch bản lừa đảo")
+        c1, c2, c3, c4 = st_module.columns(4)
+        c1.metric("Nhóm thủ đoạn", nlp_res["nhom_thu_doan"])
+        c2.metric("Độ tin cậy NLP", f"{nlp_res['do_tin_cay']:.2%}")
+        c3.metric("Mã kịch bản BCA", nlp_res["ma_scam_lien_quan"])
+        c4.metric("Đánh giá nội dung", "Có dấu hiệu thủ đoạn" if nlp_res["la_bai_lua_dao"] else "Không phải thủ đoạn LĐ")
+
+        st_module.info(f"**Mô tả nhóm thủ đoạn:** {nlp_res['mo_ta']}")
+
+        col_left, col_right = st_module.columns(2)
+        with col_left:
+            st_module.markdown("#### Thực thể trích xuất tự động (NER)")
+            impersonated = nlp_res.get("to_chuc_bi_gia_mao") or []
+            mentioned = nlp_res.get("to_chuc_nhac_den") or []
+            channels = nlp_res.get("kenh_lien_lac") or []
+
+            st_module.write("**Tổ chức có dấu hiệu bị giả mạo:**", ", ".join(impersonated) if impersonated else "Chưa ghi nhận rõ")
+            st_module.write("**Tổ chức được nhắc tới:**", ", ".join(mentioned) if mentioned else "Không có")
+            st_module.write("**Kênh liên lạc / công nghệ:**", ", ".join(channels) if channels else "Không có")
+
+        with col_right:
+            st_module.markdown("#### Top 3 nhóm thủ đoạn có xác suất cao nhất")
+            top_df = pd.DataFrame([
+                {
+                    "Nhóm thủ đoạn": grp,
+                    "Mô tả": GROUP_LABEL_MAP.get(grp, ""),
+                    "Xác suất": f"{prob:.2%}",
+                }
+                for grp, prob in nlp_res["top_k"]
+            ])
+            st_module.dataframe(top_df, width="stretch", hide_index=True)
+
+        # Tự động phát hiện và kiểm tra offline các URL có trong nội dung tin nhắn
+        urls_in_msg = extract_urls_from_text(text_input)
+        st_module.markdown("#### Liên kết phát hiện trong nội dung (Quét ML offline)")
+        if not urls_in_msg:
+            st_module.write("Không phát hiện đường dẫn URL nào trong đoạn văn bản vừa nhập.")
+        else:
+            for u in urls_in_msg:
+                rule = rule_evaluate(u)
+                try:
+                    ml_res = check_url(u)
+                    st_module.error(
+                        f"URL (đã che): `{ml_res['url_hien_thi']}` | "
+                        f"Luật: **{rule['label']}** | Mức ML: **{ml_res['muc_do']}** ({ml_res['diem_nghi_ngo']:.2%})"
+                    )
+                    if ml_res["bang_chung"]:
+                        st_module.caption("Bằng chứng: " + "; ".join(ml_res["bang_chung"]))
+                except ValueError as exc:
+                    st_module.warning(f"Phát hiện chuỗi dạng URL `{u}` nhưng không hợp lệ: {exc}")
+                except Exception as exc:
+                    st_module.warning(f"Không thể chấm điểm ML cho `{u}`: {exc}")
+
+        st_module.caption(f"Mô hình sử dụng: {nlp_res.get('mo_hinh', 'TF-IDF + Logistic Regression')}")
+
+
+@st.cache_data(show_spinner=False)
+def load_alert_articles(csv_path: Path) -> pd.DataFrame:
+    df = pd.read_csv(csv_path)
+    df["publish_dt"] = pd.to_datetime(df["publish_date_ict"], errors="coerce")
+    df["month_year"] = df["publish_dt"].dt.strftime("%Y-%m").fillna("Không rõ")
+    df["pred_to_chuc_bi_gia_mao"] = df["pred_to_chuc_bi_gia_mao"].fillna("")
+    df["pred_kenh_lien_lac"] = df["pred_kenh_lien_lac"].fillna("")
+    df["nhom_mo_ta"] = df["pred_nhom_thu_doan"].map(GROUP_LABEL_MAP).fillna(df["pred_nhom_thu_doan"])
+    return df
+
+
+def render_alert_repository(st_module) -> None:
+    st_module.title("📰 Kho tra cứu bản tin cảnh báo có bộ lọc")
+    st_module.caption(
+        "Tra cứu tập bản tin cảnh báo lừa đảo thu thập từ báo chí chính thống, đã khử trùng lặp SimHash 64-bit "
+        "và phân loại tự động bằng mô hình NLP."
+    )
+
+    st_module.info(
+        "⚠️ **Đơn vị thống kê:** Số liệu hiển thị là **'Số lượng bài cảnh báo ghi nhận'** trên các nguồn báo chí "
+        "được theo dõi, không suy diễn thành tổng số vụ lừa đảo thực tế."
+    )
+
+    csv_path = SRC_DIR / "data" / "nlp" / "news_articles_predicted.csv"
+    if not csv_path.exists():
+        st_module.error(f"Không tìm thấy tệp dữ liệu bản tin: {csv_path}")
+        return
+
+    df = load_alert_articles(csv_path)
+
+    with st_module.expander("🔎 Bộ lọc tìm kiếm bản tin cảnh báo", expanded=True):
+        f1, f2, f3 = st_module.columns([2, 1, 1])
+        with f1:
+            keyword = st_module.text_input(
+                "Từ khóa (tiêu đề hoặc nội dung)",
+                placeholder="Ví dụ: deepfake, ngân hàng, bất động sản, công an...",
+            )
+        with f2:
+            months = sorted(df["month_year"].dropna().unique().tolist(), reverse=True)
+            selected_months = st_module.multiselect("Tháng ghi nhận", months, default=months)
+        with f3:
+            publishers = sorted(df["publisher"].dropna().unique().tolist())
+            selected_pubs = st_module.multiselect("Nguồn tin", publishers, default=publishers)
+
+        f4, f5, f6 = st_module.columns([2, 1.5, 1])
+        with f4:
+            categories = sorted(df["pred_nhom_thu_doan"].dropna().unique().tolist())
+            selected_cats = st_module.multiselect(
+                "Nhóm thủ đoạn (NLP)",
+                categories,
+                default=categories,
+                format_func=lambda code: f"{code} – {GROUP_LABEL_MAP.get(code, '')[:48]}",
+            )
+        with f5:
+            all_orgs = sorted({
+                item.strip()
+                for val in df["pred_to_chuc_bi_gia_mao"].tolist()
+                for item in str(val).split(";")
+                if item.strip()
+            })
+            selected_orgs = st_module.multiselect("Tổ chức bị giả mạo", all_orgs)
+        with f6:
+            min_conf = st_module.slider("Độ tin cậy tối thiểu", 0.0, 1.0, 0.0, 0.05)
+
+        c_opt1, c_opt2 = st_module.columns(2)
+        with c_opt1:
+            only_scam = st_module.checkbox("Chỉ hiển thị bài về thủ đoạn lừa đảo (loại KHONG_PHAI_LUA_DAO)", value=False)
+        with c_opt2:
+            include_dup = st_module.checkbox("Hiển thị cả bài trùng lặp đã gắn cờ SimHash", value=False)
+
+    filtered = df.copy()
+    if not include_dup:
+        filtered = filtered[filtered["is_duplicate"] == False]  # noqa: E712
+    if only_scam:
+        filtered = filtered[filtered["pred_nhom_thu_doan"] != "KHONG_PHAI_LUA_DAO"]
+    if selected_months:
+        filtered = filtered[filtered["month_year"].isin(selected_months)]
+    if selected_pubs:
+        filtered = filtered[filtered["publisher"].isin(selected_pubs)]
+    if selected_cats:
+        filtered = filtered[filtered["pred_nhom_thu_doan"].isin(selected_cats)]
+    if selected_orgs:
+        filtered = filtered[
+            filtered["pred_to_chuc_bi_gia_mao"].apply(
+                lambda x: any(org in str(x) for org in selected_orgs)
+            )
+        ]
+    if min_conf > 0:
+        filtered = filtered[filtered["pred_do_tin_cay"] >= min_conf]
+    if keyword and keyword.strip():
+        kw = keyword.strip().lower()
+        filtered = filtered[
+            filtered["title"].fillna("").str.lower().str.contains(kw, regex=False)
+            | filtered["clean_content"].fillna("").str.lower().str.contains(kw, regex=False)
+        ]
+
+    filtered = filtered.sort_values("publish_dt", ascending=False).reset_index(drop=True)
+
+    k1, k2, k3, k4 = st_module.columns(4)
+    k1.metric("Số lượng bài cảnh báo ghi nhận", len(filtered))
+    k2.metric("Số nguồn báo phù hợp", int(filtered["publisher"].nunique()) if not filtered.empty else 0)
+    k3.metric("Độ tin cậy NLP TB", f"{filtered['pred_do_tin_cay'].mean():.2%}" if not filtered.empty else "N/A")
+    k4.metric("Bài trùng lặp trong KQ", int(filtered["is_duplicate"].sum()) if not filtered.empty else 0)
+
+    if filtered.empty:
+        st_module.warning("Không có bài cảnh báo nào khớp với điều kiện lọc hiện tại.")
+        return
+
+    display_df = filtered[[
+        "title", "publisher", "month_year", "pred_nhom_thu_doan",
+        "pred_do_tin_cay", "pred_ma_scam_lien_quan", "pred_to_chuc_bi_gia_mao",
+        "pred_kenh_lien_lac", "is_duplicate",
+    ]].rename(columns={
+        "title": "Tiêu đề bài cảnh báo",
+        "publisher": "Nguồn tin",
+        "month_year": "Tháng",
+        "pred_nhom_thu_doan": "Nhóm thủ đoạn",
+        "pred_do_tin_cay": "Độ tin cậy",
+        "pred_ma_scam_lien_quan": "Mã SCAM",
+        "pred_to_chuc_bi_gia_mao": "Tổ chức bị giả mạo",
+        "pred_kenh_lien_lac": "Kênh liên lạc",
+        "is_duplicate": "Trùng SimHash",
+    })
+    st_module.dataframe(display_df, width="stretch", hide_index=True)
+
+    csv_bytes = display_df.to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+    st_module.download_button(
+        "⬇️ Tải kết quả lọc (CSV)",
+        data=csv_bytes,
+        file_name="ban_tin_canh_bao_da_loc.csv",
+        mime="text/csv",
+    )
+
+    st_module.markdown("---")
+    st_module.subheader("📄 Xem chi tiết bài cảnh báo")
+    titles = filtered["title"].tolist()
+    chosen_idx = st_module.selectbox(
+        "Chọn bài viết để xem nội dung chi tiết",
+        options=list(range(len(titles))),
+        format_func=lambda idx: f"[{filtered.iloc[idx]['publisher']} - {filtered.iloc[idx]['month_year']}] {titles[idx]}",
+    )
+    row = filtered.iloc[chosen_idx]
+    st_module.markdown(f"### {row['title']}")
+    st_module.caption(
+        f"Nguồn: **{row['publisher']}** | Thời gian ICT: **{row['publish_date_ict']}** | "
+        f"SimHash: `{row['simhash_fingerprint']}` | Trùng lặp: **{'Có' if row['is_duplicate'] else 'Không'}**"
+    )
+    st_module.write(row["clean_content"])
+    st_module.write(
+        f"**Phân loại NLP:** `{row['pred_nhom_thu_doan']}` ({row['nhom_mo_ta']}) – "
+        f"Độ tin cậy: **{row['pred_do_tin_cay']:.2%}** | Mã SCAM: `{row['pred_ma_scam_lien_quan']}`"
+    )
+    if row["pred_to_chuc_bi_gia_mao"] or row["pred_kenh_lien_lac"]:
+        st_module.write(
+            f"**Tổ chức bị giả mạo:** {row['pred_to_chuc_bi_gia_mao'] or 'Không rõ'} | "
+            f"**Kênh liên lạc:** {row['pred_kenh_lien_lac'] or 'Không rõ'}"
+        )
+    if pd.notna(row["original_url"]) and str(row["original_url"]).startswith("http"):
+        st_module.markdown(f"🔗 Nguồn bài báo gốc (báo chí chính thống): {row['original_url']}")
+
+
+def main() -> None:
+    st.set_page_config(page_title="Cảnh báo URL & Xu hướng Lừa đảo", page_icon="🛡️", layout="wide")
+
+    page = st.sidebar.radio(
+        "Chức năng",
+        ["Tra cứu URL", "Phân tích tin nhắn / bài viết", "Kho bản tin cảnh báo", "Dashboard BI"],
+    )
 
     if page == "Tra cứu URL":
         render_url_check(st)
+    elif page == "Phân tích tin nhắn / bài viết":
+        render_message_analysis(st)
+    elif page == "Kho bản tin cảnh báo":
+        render_alert_repository(st)
     else:
         try:
             import importlib.util

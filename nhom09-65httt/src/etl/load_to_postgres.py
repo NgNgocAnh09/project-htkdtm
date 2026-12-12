@@ -2,11 +2,11 @@ import os
 import psycopg2
 import pandas as pd
 
-DB_HOST = "localhost"
-DB_PORT = 5433
-DB_NAME = "antiscam_db"
-DB_USER = "news_admin"
-DB_PASS = "news_admin_123"
+DB_HOST = os.environ.get("DB_HOST", "localhost")
+DB_PORT = int(os.environ.get("DB_PORT", "5433"))
+DB_NAME = os.environ.get("DB_NAME", "antiscam_db")
+DB_USER = os.environ.get("DB_USER", "news_admin")
+DB_PASS = os.environ.get("DB_PASS", "news_admin_123")
 
 def get_connection():
     return psycopg2.connect(

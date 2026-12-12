@@ -16,6 +16,7 @@ tham khảo, không phải kết luận chắc chắn URL an toàn hay lừa đ�
 import os
 import sys
 
+import lightgbm as lgb  # Import trước joblib/pandas để tránh xung đột khởi tạo DLL trên Windows
 import joblib
 import pandas as pd
 
@@ -31,6 +32,10 @@ def _load():
     global _bundle
     if _bundle is None:
         _bundle = joblib.load(MODEL_PATH)
+        model = _bundle.get("model")
+        if hasattr(model, "_Booster") and hasattr(model, "booster_"):
+            # Tái tạo Booster từ model_str để tránh access violation khi unpickle khác phiên bản
+            _bundle["_lgb_booster"] = lgb.Booster(model_str=model.booster_.model_to_string())
     return _bundle
 
 
@@ -69,7 +74,10 @@ def check_url(url: str) -> dict:
     b = _load()
     f = extract_features(url)
     X = pd.DataFrame([f])[b["features"]].astype(float)
-    p = float(b["model"].predict_proba(X)[:, 1][0])
+    if "_lgb_booster" in b:
+        p = float(b["_lgb_booster"].predict(X)[0])
+    else:
+        p = float(b["model"].predict_proba(X)[:, 1][0])
 
     if p >= 0.7:
         muc = "Cao"

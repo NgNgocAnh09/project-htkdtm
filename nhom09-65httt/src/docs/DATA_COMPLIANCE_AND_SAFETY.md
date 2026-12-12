@@ -4,7 +4,6 @@
 **Dự án:** Hệ thống phân tích xu hướng lừa đảo trực tuyến và cảnh báo URL có dấu hiệu phishing  
 **Đơn vị thực hiện:** Nhóm 09 - 65HTTT  
 **Người phụ trách chính:** Thành viên 1 - Data Engineer & ETL Leader (Ngọc Ánh)  
-**Ngày ban hành:** 26/11/2026  
 
 ---
 
