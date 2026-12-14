@@ -21,7 +21,10 @@ import joblib
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from giai_thich import giai_thich_diem  # noqa: E402
+from lookalike import check_lookalike  # noqa: E402
 from url_features import defang, explain, extract_features, parse, refang  # noqa: E402
+from whitelist import DIEM_TOI_DA, la_ten_mien_chinh_thuc  # noqa: E402
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           "models", "url_phishing_model.pkl")
@@ -58,15 +61,32 @@ def validate_url(url) -> str:
     return url
 
 
+def muc_do_va_khuyen_cao(p: float) -> tuple[str, str]:
+    """Đổi điểm nghi ngờ thành mức độ và lời khuyên hiển thị."""
+    if p >= 0.7:
+        return "Cao", ("URL có nhiều dấu hiệu giống trang lừa đảo. Không nhập mật khẩu, OTP, thông tin thẻ. "
+                       "Hãy tự gõ địa chỉ chính thức của tổ chức hoặc tra cứu tại canhbao.khonggianmang.vn.")
+    if p >= 0.3:
+        return "Cần kiểm tra", ("Chưa đủ cơ sở kết luận. Nên kiểm tra kỹ tên miền, nguồn gửi link "
+                                "và đối chiếu với kênh chính thức trước khi truy cập.")
+    return "Thấp", ("Ít dấu hiệu nghi ngờ trong chuỗi URL, nhưng mô hình vẫn có thể bỏ sót. "
+                    "Vẫn cần cảnh giác nếu trang yêu cầu đăng nhập hoặc chuyển tiền.")
+
+
 def check_url(url: str) -> dict:
     """
     Trả về:
       url_hien_thi : URL đã che (hxxp, [.]) để hiển thị, không bấm được
-      diem_nghi_ngo: xác suất phishing theo mô hình (0..1)
+      diem_nghi_ngo: điểm nghi ngờ cuối cùng (0..1), đã gồm các điều chỉnh bên dưới
       muc_do       : "Thấp" (<0.3) / "Cần kiểm tra" (0.3–0.7) / "Cao" (>=0.7)
       bang_chung   : danh sách dấu hiệu ký tự tìm thấy trong URL
       khuyen_cao   : lời khuyên kiểm tra thêm
       dac_trung    : giá trị đặc trưng đã trích (để debug / hiển thị chi tiết)
+      diem_mo_hinh : điểm gốc của mô hình LightGBM, trước khi điều chỉnh
+      gia_mao_ten_mien: thông tin nếu nghi tên miền giả mạo ký tự gần giống, ngược lại None
+      ten_mien_chinh_thuc: tên miền khớp danh sách trắng (whitelist.py), ngược lại None
+      dieu_chinh   : danh sách lý do điểm bị điều chỉnh so với điểm gốc mô hình
+      giai_thich   : 5 đặc trưng ảnh hưởng mạnh nhất tới điểm mô hình (xem giai_thich.py)
 
     Ném ValueError nếu URL rỗng hoặc không hợp lệ (xem validate_url).
     """
@@ -79,25 +99,39 @@ def check_url(url: str) -> dict:
     else:
         p = float(b["model"].predict_proba(X)[:, 1][0])
 
-    if p >= 0.7:
-        muc = "Cao"
-        kc = ("URL có nhiều dấu hiệu giống trang lừa đảo. Không nhập mật khẩu, OTP, thông tin thẻ. "
-              "Hãy tự gõ địa chỉ chính thức của tổ chức hoặc tra cứu tại canhbao.khonggianmang.vn.")
-    elif p >= 0.3:
-        muc = "Cần kiểm tra"
-        kc = ("Chưa đủ cơ sở kết luận. Nên kiểm tra kỹ tên miền, nguồn gửi link "
-              "và đối chiếu với kênh chính thức trước khi truy cập.")
-    else:
-        muc = "Thấp"
-        kc = ("Ít dấu hiệu nghi ngờ trong chuỗi URL, nhưng mô hình vẫn có thể bỏ sót. "
-              "Vẫn cần cảnh giác nếu trang yêu cầu đăng nhập hoặc chuyển tiền.")
+    diem_mo_hinh = p
+    bang_chung = explain(url, f)
+    dieu_chinh = []
 
+    # Tên miền giả mạo bằng ký tự gần giống: mô hình lexical hay bỏ sót (vletcombank.com,
+    # m0m0.vn trông "sạch") -> nâng điểm tối thiểu và ghi rõ lý do.
+    gia_mao = check_lookalike(url)
+    if gia_mao:
+        bang_chung.insert(0, f"Nghi giả mạo tên miền {gia_mao['thuong_hieu']}: {gia_mao['kieu']} "
+                             f"(tên miền thật: {gia_mao['ten_mien_chinh_thuc']})")
+        san = 0.5 if gia_mao["kieu"].startswith("Gần giống") else 0.75
+        if p < san:
+            p = san
+            dieu_chinh.append(f"Nâng điểm lên {san:.0%} do nghi giả mạo tên miền {gia_mao['thuong_hieu']}")
+
+    # Tên miền chính thức (danh sách trắng): hạ điểm để giảm báo nhầm trang thật.
+    chinh_thuc = la_ten_mien_chinh_thuc(url)
+    if chinh_thuc and p > DIEM_TOI_DA:
+        p = DIEM_TOI_DA
+        dieu_chinh.append(f"Hạ điểm xuống {DIEM_TOI_DA:.0%} vì {chinh_thuc} là tên miền chính thức")
+
+    muc, kc = muc_do_va_khuyen_cao(p)
     return {
         "url_hien_thi": defang(refang(url)),
         "diem_nghi_ngo": round(p, 4),
         "muc_do": muc,
-        "bang_chung": explain(url, f),
+        "bang_chung": bang_chung,
         "khuyen_cao": kc,
+        "diem_mo_hinh": round(diem_mo_hinh, 4),
+        "gia_mao_ten_mien": gia_mao,
+        "ten_mien_chinh_thuc": chinh_thuc,
+        "dieu_chinh": dieu_chinh,
+        "giai_thich": giai_thich_diem(url, b),
         "mo_hinh": f"{b['model_name']} v{b['version']}",
         "dac_trung": f,
     }
