@@ -111,3 +111,25 @@ def test_check_url_nang_diem_khi_gia_mao():
     assert kq["diem_nghi_ngo"] >= 0.5 > kq["diem_mo_hinh"]
     assert kq["muc_do"] != "Thấp"
     assert kq["dieu_chinh"]
+
+
+# ---------- giải thích vì sao điểm cao/thấp ----------
+from giai_thich import TEN_DE_HIEU, dinh_dang  # noqa: E402
+
+
+def test_moi_dac_trung_deu_co_ten_de_hieu():
+    assert set(FEATURE_NAMES) <= set(TEN_DE_HIEU)
+
+
+def test_giai_thich_url_gia_mao_chu_yeu_tang_nghi_ngo():
+    gt = check_url("hxxp://vietcombank-xacminh-taikhoan[.]top/login[.]php")["giai_thich"]
+    assert len(gt) == 5
+    assert sum(g["huong"] == "Tăng nghi ngờ" for g in gt) >= 4
+    assert gt[0]["ty_trong"] >= gt[-1]["ty_trong"]          # xếp từ ảnh hưởng mạnh nhất
+    assert any(g["dac_trung"] == "risky_tld" for g in gt)   # đuôi .top phải nằm trong top 5
+
+
+def test_giai_thich_url_chinh_thuc_chu_yeu_giam_nghi_ngo():
+    gt = check_url("hxxps://www[.]vietcombank[.]com[.]vn/")["giai_thich"]
+    assert gt[0]["huong"] == "Giảm nghi ngờ"
+    assert all(dong[0] in "▲▼" for dong in dinh_dang(gt))

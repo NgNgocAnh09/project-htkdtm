@@ -21,6 +21,7 @@ import joblib
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from giai_thich import giai_thich_diem  # noqa: E402
 from lookalike import check_lookalike  # noqa: E402
 from url_features import defang, explain, extract_features, parse, refang  # noqa: E402
 
@@ -83,6 +84,7 @@ def check_url(url: str) -> dict:
       diem_mo_hinh : điểm gốc của mô hình LightGBM, trước khi điều chỉnh
       gia_mao_ten_mien: thông tin nếu nghi tên miền giả mạo ký tự gần giống, ngược lại None
       dieu_chinh   : danh sách lý do điểm bị điều chỉnh so với điểm gốc mô hình
+      giai_thich   : 5 đặc trưng ảnh hưởng mạnh nhất tới điểm mô hình (xem giai_thich.py)
 
     Ném ValueError nếu URL rỗng hoặc không hợp lệ (xem validate_url).
     """
@@ -120,6 +122,7 @@ def check_url(url: str) -> dict:
         "diem_mo_hinh": round(diem_mo_hinh, 4),
         "gia_mao_ten_mien": gia_mao,
         "dieu_chinh": dieu_chinh,
+        "giai_thich": giai_thich_diem(url, b),
         "mo_hinh": f"{b['model_name']} v{b['version']}",
         "dac_trung": f,
     }

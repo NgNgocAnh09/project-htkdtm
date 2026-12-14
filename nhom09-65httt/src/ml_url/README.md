@@ -27,6 +27,16 @@ python ml_url/lookalike.py "hxxps://vletcombank[.]com/" "m0m0[.]vn"
 ```
 Đo trên 799 URL lành tính tiếng Việt: chỉ 1 URL bị gắn cờ (vietel.com.vn).
 
+## Giải thích vì sao điểm cao/thấp (`giai_thich.py`)
+Dùng `pred_contrib` có sẵn của LightGBM (TreeSHAP) để chỉ ra 5 đặc trưng ảnh hưởng
+mạnh nhất tới điểm của từng URL, kèm hướng (tăng/giảm nghi ngờ) và tỷ trọng ảnh hưởng.
+Kết quả nằm trong `check_url(url)["giai_thich"]`.
+```bash
+python ml_url/giai_thich.py "hxxp://vietcombank-xacminh-taikhoan[.]top/login[.]php"
+#  ▲ Đuôi tên miền giá rẻ (.top, .xyz...) = 1 → tăng nghi ngờ (15.2% ảnh hưởng)
+#  ▲ Số dấu gạch ngang trong tên miền = 2 → tăng nghi ngờ (14.8% ảnh hưởng) ...
+```
+
 ## Kiểm tra hàng loạt nhiều URL
 ```bash
 # File .txt mỗi dòng 1 URL (xem mẫu ml_url/vi_du/danh_sach_url_mau.txt)
