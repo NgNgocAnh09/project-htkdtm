@@ -31,6 +31,7 @@ from web_app.app import (  # noqa: E402
     SAMPLE_MESSAGES,
     build_feature_importance_rows,
     build_lexical_evidence,
+    build_xai_contributions,
     defang_text_url,
     extract_urls_from_text,
     get_suspicion_summary,
@@ -73,6 +74,7 @@ def _analyze_single_url(raw_url: str) -> dict:
     summary_title, warning_label, severity = get_suspicion_summary(ml_score, rule)
     evidence = build_lexical_evidence(raw_url, ml_result)
     importance_rows = build_feature_importance_rows(ml_result, top_n=8)
+    xai_contributions = build_xai_contributions(raw_url, ml_result, top_n=6)
 
     return {
         "url_defanged": defanged,
@@ -94,6 +96,7 @@ def _analyze_single_url(raw_url: str) -> dict:
         },
         "evidence": evidence,
         "feature_importance": importance_rows,
+        "xai_contributions": xai_contributions,
         "official_guidance": [
             "Tuyệt đối không đăng nhập, nhập mật khẩu, mã OTP hoặc thông tin thẻ từ liên kết lạ.",
             "Tự mở trình duyệt và gõ trực tiếp địa chỉ website gốc của ngân hàng/tổ chức để kiểm tra.",

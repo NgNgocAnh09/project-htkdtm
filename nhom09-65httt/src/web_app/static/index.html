@@ -130,12 +130,12 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                <div class="text-xs font-medium text-slate-500">Lớp 1 – Rule-based</div>
+                <div class="text-xs font-medium text-slate-500">Rule-based</div>
                 <div id="res-rule-label" class="text-base font-bold text-slate-900 mt-1"></div>
                 <div id="res-rule-reason" class="text-xs text-slate-600 mt-1"></div>
               </div>
               <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
-                <div class="text-xs font-medium text-slate-500">Lớp 2 – Mức mô hình ML</div>
+                <div class="text-xs font-medium text-slate-500">Mức mô hình ML</div>
                 <div id="res-ml-level" class="text-base font-bold text-slate-900 mt-1"></div>
                 <div id="res-ml-model" class="text-xs text-slate-500 mt-1"></div>
               </div>
@@ -150,13 +150,25 @@
           </div>
 
           <!-- Group 2: Bằng chứng kỹ thuật -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
-            <h2 class="text-base font-bold text-slate-900">2. Bằng chứng kỹ thuật (Lexical Evidence &amp; Feature Importance)</h2>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+            <h2 class="text-base font-bold text-slate-900">2. Bằng chứng kỹ thuật (Lexical Evidence &amp; Explainable AI)</h2>
+
+            <!-- Explainable AI Horizontal Bar Chart -->
+            <div id="res-xai-wrap" class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  Giải thích trực quan kết quả AI
+                </div>
+                <span class="text-[11px] text-slate-500">Tổng tỷ trọng các yếu tố kích hoạt = 100%</span>
+              </div>
+              <div id="res-xai-bars" class="space-y-2.5"></div>
+            </div>
+
             <ul id="res-evidence-list" class="space-y-2 text-sm text-slate-700"></ul>
 
             <div class="pt-2">
               <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                Độ quan trọng đặc trưng từ mô hình ML (Thành viên 3) đối chiếu trên URL này
+                Độ quan trọng đặc trưng từ mô hình ML đối chiếu trên URL này
               </div>
               <div class="overflow-x-auto border border-slate-200 rounded-xl">
                 <table class="w-full text-sm text-left">
@@ -165,7 +177,7 @@
                       <th class="px-4 py-2.5">Đặc trưng</th>
                       <th class="px-4 py-2.5">Mã</th>
                       <th class="px-4 py-2.5 text-right">Giá trị trên URL</th>
-                      <th class="px-4 py-2.5 text-right">Độ quan trọng (TV3)</th>
+                      <th class="px-4 py-2.5 text-right">Độ quan trọng</th>
                     </tr>
                   </thead>
                   <tbody id="res-fi-body" class="divide-y divide-slate-100"></tbody>
@@ -185,11 +197,52 @@
           </div>
         </div>
 
+        <!-- Session Audit Log Card -->
+        <div id="session-audit-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-900">🗂️ Lịch sử tra cứu phiên &amp; Xuất báo cáo (Session Audit Log)</h3>
+                <span id="audit-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">0 URL</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">Lưu các URL đã che (defang) vừa kiểm tra trong phiên để xuất làm bằng chứng báo cáo hoặc kiểm thử.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-export-csv" disabled class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer">
+                ⬇️ Tải CSV
+              </button>
+              <button id="btn-export-json" disabled class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer">
+                ⬇️ Tải JSON
+              </button>
+              <button id="btn-clear-audit" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
+                🗑️ Xóa lịch sử
+              </button>
+            </div>
+          </div>
+          <div id="audit-empty" class="text-xs text-slate-500 italic py-2">
+            Chưa có lượt tra cứu nào trong phiên. Hãy nhập URL và bấm "Phân tích offline" để ghi nhận vào nhật ký.
+          </div>
+          <div id="audit-table-wrap" class="hidden overflow-x-auto border border-slate-200 rounded-xl max-h-64">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 uppercase text-slate-600 border-b border-slate-200 sticky top-0">
+                <tr>
+                  <th class="px-3 py-2">Thời gian</th>
+                  <th class="px-3 py-2">URL (Đã che an toàn)</th>
+                  <th class="px-3 py-2">Rule-based</th>
+                  <th class="px-3 py-2 text-right">Điểm ML</th>
+                  <th class="px-3 py-2">Mức độ</th>
+                </tr>
+              </thead>
+              <tbody id="audit-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
         <!-- Test Suite Card -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h3 class="text-sm font-bold text-slate-800">🧪 Bộ kiểm thử nghiệm thu Thành viên 5</h3>
+              <h3 class="text-sm font-bold text-slate-800">🧪 Bộ kiểm thử nghiệm thu</h3>
               <p class="text-xs text-slate-500">Chạy kiểm tra nhanh 6 URL mẫu (lành tính &amp; nghi vấn) hoàn toàn offline.</p>
             </div>
             <button id="btn-run-suite" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold cursor-pointer">
@@ -496,6 +549,48 @@
         document.getElementById('res-ml-score').textContent = data.ml.score_pct !== null ? `${data.ml.score_pct}%` : 'N/A';
         bar.style.width = `${Math.min(Math.max(data.ml.score_pct || 0, 0), 100)}%`;
 
+        // Render Explainable AI horizontal bar chart
+        const xaiBars = document.getElementById('res-xai-bars');
+        xaiBars.innerHTML = '';
+        if (data.xai_contributions && data.xai_contributions.length) {
+          data.xai_contributions.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'space-y-1';
+
+            const top = document.createElement('div');
+            top.className = 'flex items-center justify-between text-xs';
+
+            const left = document.createElement('span');
+            left.className = 'font-medium text-slate-800';
+            left.textContent = `${item.label} (${item.value})`;
+
+            const right = document.createElement('span');
+            right.className = 'font-bold text-blue-700 mono';
+            right.textContent = `+${item.contribution_pct}%`;
+
+            top.append(left, right);
+
+            const track = document.createElement('div');
+            track.className = 'w-full bg-slate-200 rounded-full h-2.5 overflow-hidden';
+
+            const fill = document.createElement('div');
+            const barColor = sev === 'error'
+              ? 'bg-gradient-to-r from-rose-500 to-orange-500'
+              : (sev === 'warning' ? 'bg-gradient-to-r from-amber-500 to-yellow-500' : 'bg-gradient-to-r from-blue-500 to-cyan-500');
+            fill.className = `h-2.5 rounded-full transition-all duration-300 ${barColor}`;
+            fill.style.width = `${Math.min(Math.max(item.contribution_pct, 4), 100)}%`;
+
+            track.appendChild(fill);
+            row.append(top, track);
+            xaiBars.appendChild(row);
+          });
+        } else {
+          const emptyXai = document.createElement('div');
+          emptyXai.className = 'text-xs text-slate-500 italic';
+          emptyXai.textContent = 'Không có đặc trưng rủi ro nổi bật nào được kích hoạt trên URL này.';
+          xaiBars.appendChild(emptyXai);
+        }
+
         const evList = document.getElementById('res-evidence-list');
         evList.innerHTML = '';
         const items = data.evidence.length ? data.evidence : ['Không phát hiện dấu hiệu lexical bất thường nổi bật trong chuỗi ký tự.'];
@@ -533,11 +628,116 @@
         });
 
         resEl.classList.remove('hidden');
+        recordAuditEntry(data);
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
       }
     }
+
+    // Session Audit Log state & helpers
+    const AUDIT_STORAGE_KEY = 'htkdtm_tv5_session_audit_v1';
+    let sessionAuditLog = [];
+    try {
+      sessionAuditLog = JSON.parse(sessionStorage.getItem(AUDIT_STORAGE_KEY) || '[]');
+    } catch (_) {
+      sessionAuditLog = [];
+    }
+
+    function renderAuditLog() {
+      const countBadge = document.getElementById('audit-count-badge');
+      const emptyEl = document.getElementById('audit-empty');
+      const wrapEl = document.getElementById('audit-table-wrap');
+      const bodyEl = document.getElementById('audit-body');
+      const btnCsv = document.getElementById('btn-export-csv');
+      const btnJson = document.getElementById('btn-export-json');
+
+      countBadge.textContent = `${sessionAuditLog.length} URL`;
+      const hasRows = sessionAuditLog.length > 0;
+      btnCsv.disabled = !hasRows;
+      btnJson.disabled = !hasRows;
+      emptyEl.classList.toggle('hidden', hasRows);
+      wrapEl.classList.toggle('hidden', !hasRows);
+
+      bodyEl.innerHTML = '';
+      sessionAuditLog.forEach(entry => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="px-3 py-2 text-slate-500 mono whitespace-nowrap"></td>
+          <td class="px-3 py-2 mono text-slate-800"></td>
+          <td class="px-3 py-2 text-slate-700"></td>
+          <td class="px-3 py-2 text-right font-semibold mono"></td>
+          <td class="px-3 py-2 font-medium"></td>
+        `;
+        tr.children[0].textContent = entry.timestamp;
+        tr.children[1].textContent = entry.url_defanged;
+        tr.children[2].textContent = entry.rule_label;
+        tr.children[3].textContent = entry.score_pct !== null ? `${entry.score_pct}%` : 'N/A';
+        tr.children[4].textContent = entry.ml_level;
+        bodyEl.appendChild(tr);
+      });
+    }
+
+    function recordAuditEntry(data) {
+      const now = new Date();
+      const ts = now.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+      sessionAuditLog.unshift({
+        timestamp: ts,
+        url_defanged: data.url_defanged,
+        rule_status: data.rule.status,
+        rule_label: data.rule.label,
+        ml_level: data.ml.level,
+        score_pct: data.ml.score_pct,
+        warning_label: data.summary.warning_label,
+        top_evidence: (data.evidence || []).slice(0, 3).join(' | '),
+      });
+      try {
+        sessionStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(sessionAuditLog));
+      } catch (_) {}
+      renderAuditLog();
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      if (!sessionAuditLog.length) return;
+      const headers = ['timestamp', 'url_defanged', 'rule_status', 'rule_label', 'ml_level', 'score_pct', 'warning_label', 'top_evidence'];
+      const escapeCsv = val => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const lines = [headers.join(',')];
+      sessionAuditLog.forEach(row => {
+        lines.push(headers.map(h => escapeCsv(row[h])).join(','));
+      });
+      downloadFile('audit_log_url_tv5.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8;');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      if (!sessionAuditLog.length) return;
+      const payload = {
+        generated_at: new Date().toISOString(),
+        total_checked: sessionAuditLog.length,
+        note: 'All URLs are defanged for safe reporting.',
+        records: sessionAuditLog,
+      };
+      downloadFile('audit_log_url_tv5.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;');
+    });
+
+    document.getElementById('btn-clear-audit').addEventListener('click', () => {
+      sessionAuditLog = [];
+      try { sessionStorage.removeItem(AUDIT_STORAGE_KEY); } catch (_) {}
+      renderAuditLog();
+    });
+
+    renderAuditLog();
 
     document.getElementById('btn-analyze-url').addEventListener('click', analyzeUrl);
     document.getElementById('url-input').addEventListener('keydown', e => { if (e.key === 'Enter') analyzeUrl(); });

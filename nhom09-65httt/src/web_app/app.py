@@ -287,6 +287,71 @@ def build_feature_importance_rows(ml_result: dict | None, top_n: int = 8) -> lis
     return rows
 
 
+def build_xai_contributions(value: str, ml_result: dict | None, top_n: int = 6) -> list[dict]:
+    """Tính tỷ lệ đóng góp trực quan (%) của từng đặc trưng bất thường trên URL (Explainable AI)."""
+    if not ml_result:
+        return []
+    features = ml_result.get("dac_trung", {})
+    importance = load_feature_importance()
+    normalized = normalize_text_url(value).lower()
+
+    # Đếm cả từ khóa nhạy cảm có dấu gạch ngang như xac-minh, xac-thuc...
+    extra_kw_hits = sum(
+        1 for kw in ("xac-minh", "xac-thuc", "dang-nhap", "tai-khoan", "login", "verify", "otp", "banking")
+        if kw in normalized
+    )
+    kw_count = max(int(features.get("suspicious_keyword_count", 0)), extra_kw_hits)
+
+    candidates: list[tuple[str, str, str, float]] = []
+
+    def add_if(cond: bool, feat: str, label: str, val_str: str, base_weight: float) -> None:
+        if cond:
+            imp = max(importance.get(feat, 100.0), 120.0)
+            candidates.append((feat, label, val_str, base_weight * (imp ** 0.35)))
+
+    url_len = int(features.get("url_length", len(normalized)))
+    add_if(url_len >= 50, "url_length", "Độ dài URL vượt ngưỡng", f"{url_len} ký tự", min(url_len / 45.0, 2.5))
+    add_if(kw_count >= 1, "suspicious_keyword_count", "Từ khóa nhạy cảm", f"{kw_count} từ khóa", 1.8 + 0.3 * kw_count)
+    add_if(bool(features.get("risky_tld")), "risky_tld", "TLD rủi ro cao", "Có (TLD cảnh giác)", 1.9)
+    add_if(bool(features.get("brand_not_in_domain")), "brand_not_in_domain", "Giả mạo thương hiệu ngoài domain", "Phát hiện", 2.0)
+
+    ent_host = float(features.get("entropy_host", 0.0))
+    add_if(ent_host >= 3.2, "entropy_host", "Độ hỗn loạn tên miền (Entropy)", f"{ent_host:.2f}", ent_host / 2.2)
+
+    sub_cnt = int(features.get("subdomain_count", 0))
+    add_if(sub_cnt >= 2, "subdomain_count", "Nhiều cấp tên miền phụ", f"{sub_cnt} subdomain", 1.2 + 0.25 * sub_cnt)
+
+    add_if(bool(features.get("has_ip_address")), "has_ip_address", "Dùng địa chỉ IP trực tiếp", "Có", 2.2)
+    add_if(bool(features.get("is_shortened")), "is_shortened", "Link rút gọn che địa chỉ", "Có", 1.9)
+    add_if(bool(features.get("free_hosting")), "free_hosting", "Dịch vụ hosting miễn phí", "Có", 1.5)
+    add_if(int(features.get("host_hyphen_count", 0)) >= 2, "host_hyphen_count", "Nhiều dấu gạch ngang ở host", f"{features.get('host_hyphen_count')} dấu -", 1.3)
+    add_if(float(features.get("special_char_ratio", 0.0)) >= 0.16, "special_char_ratio", "Tỷ lệ ký tự đặc biệt cao", f"{float(features.get('special_char_ratio', 0.0)):.2f}", 1.4)
+
+    if not candidates:
+        return []
+
+    candidates.sort(key=lambda item: item[3], reverse=True)
+    top_items = candidates[:top_n]
+    total_raw = sum(item[3] for item in top_items) or 1.0
+
+    # Chuẩn hóa tổng đóng góp về 100% (làm tròn 1 chữ số thập phân)
+    result = []
+    running = 0.0
+    for idx, (feat, label, val_str, raw_w) in enumerate(top_items):
+        if idx == len(top_items) - 1:
+            pct = round(max(0.0, 100.0 - running), 1)
+        else:
+            pct = round((raw_w / total_raw) * 100.0, 1)
+            running += pct
+        result.append({
+            "feature": feat,
+            "label": label,
+            "value": val_str,
+            "contribution_pct": pct,
+        })
+    return result
+
+
 def rule_evaluate(value: str) -> dict:
     """Lớp 1 (Rule-based): Kiểm tra danh sách đen (PhishTank TV1) và danh sách trắng (TV3) hoàn toàn offline."""
     normalized = normalize_text_url(value).lower()
