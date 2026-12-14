@@ -133,3 +133,42 @@ def test_giai_thich_url_chinh_thuc_chu_yeu_giam_nghi_ngo():
     gt = check_url("hxxps://www[.]vietcombank[.]com[.]vn/")["giai_thich"]
     assert gt[0]["huong"] == "Giảm nghi ngờ"
     assert all(dong[0] in "▲▼" for dong in dinh_dang(gt))
+
+
+# ---------- danh sách trắng tên miền chính thức ----------
+from whitelist import DIEM_TOI_DA, la_ten_mien_chinh_thuc  # noqa: E402
+
+
+@pytest.mark.parametrize("url, ten_mien", [
+    ("hxxps://viettelpost[.]com[.]vn/tra-cuu", "viettelpost.com.vn"),
+    ("hxxps://zalopay[.]com[.]vn/", "zalopay.com.vn"),
+    ("hxxps://dichvucong[.]gov[.]vn/p/home", "dichvucong.gov.vn"),
+    ("hxxps://thuedientu[.]gdt[.]gov[.]vn/", "gdt.gov.vn"),
+])
+def test_nhan_dien_ten_mien_chinh_thuc(url, ten_mien):
+    assert la_ten_mien_chinh_thuc(url) == ten_mien
+
+
+@pytest.mark.parametrize("url", [
+    "hxxp://viettelpost-com-vn[.]top/nhan-hang",       # chứa tên nhưng không phải tên miền thật
+    "hxxp://gov[.]vn[.]dichvucong-xacminh[.]com",      # .gov.vn nằm ở đầu, tên miền thật là .com
+    "hxxp://zalopay[.]com[.]vn@evil[.]top/login",      # dùng @ che địa chỉ thật
+    "hxxp://zalopay[.]com[.]vn:8080/",                 # cổng riêng
+    "hxxps://sites[.]google[.]com/view/vietcombank",   # nền tảng tự tạo trang
+])
+def test_khong_dua_url_gia_vao_danh_sach_trang(url):
+    assert la_ten_mien_chinh_thuc(url) is None
+
+
+def test_check_url_ha_diem_ten_mien_chinh_thuc():
+    kq = check_url("hxxps://viettelpost[.]com[.]vn/")
+    assert kq["ten_mien_chinh_thuc"] == "viettelpost.com.vn"
+    assert kq["diem_nghi_ngo"] <= DIEM_TOI_DA
+    assert kq["muc_do"] == "Thấp"
+
+
+def test_danh_sach_trang_khong_nuot_url_phishing_trong_du_lieu():
+    import pandas as pd
+    df = pd.read_csv(os.path.join(os.path.dirname(__file__), "..", "data", "ml_url", "url_labeled.csv"))
+    phishing = df[df["label"] == 1]["url_defanged"]
+    assert phishing.map(la_ten_mien_chinh_thuc).notna().sum() == 0

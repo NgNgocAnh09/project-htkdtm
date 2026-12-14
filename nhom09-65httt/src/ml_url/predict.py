@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from giai_thich import giai_thich_diem  # noqa: E402
 from lookalike import check_lookalike  # noqa: E402
 from url_features import defang, explain, extract_features, parse, refang  # noqa: E402
+from whitelist import DIEM_TOI_DA, la_ten_mien_chinh_thuc  # noqa: E402
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           "models", "url_phishing_model.pkl")
@@ -83,6 +84,7 @@ def check_url(url: str) -> dict:
       dac_trung    : giá trị đặc trưng đã trích (để debug / hiển thị chi tiết)
       diem_mo_hinh : điểm gốc của mô hình LightGBM, trước khi điều chỉnh
       gia_mao_ten_mien: thông tin nếu nghi tên miền giả mạo ký tự gần giống, ngược lại None
+      ten_mien_chinh_thuc: tên miền khớp danh sách trắng (whitelist.py), ngược lại None
       dieu_chinh   : danh sách lý do điểm bị điều chỉnh so với điểm gốc mô hình
       giai_thich   : 5 đặc trưng ảnh hưởng mạnh nhất tới điểm mô hình (xem giai_thich.py)
 
@@ -112,6 +114,12 @@ def check_url(url: str) -> dict:
             p = san
             dieu_chinh.append(f"Nâng điểm lên {san:.0%} do nghi giả mạo tên miền {gia_mao['thuong_hieu']}")
 
+    # Tên miền chính thức (danh sách trắng): hạ điểm để giảm báo nhầm trang thật.
+    chinh_thuc = la_ten_mien_chinh_thuc(url)
+    if chinh_thuc and p > DIEM_TOI_DA:
+        p = DIEM_TOI_DA
+        dieu_chinh.append(f"Hạ điểm xuống {DIEM_TOI_DA:.0%} vì {chinh_thuc} là tên miền chính thức")
+
     muc, kc = muc_do_va_khuyen_cao(p)
     return {
         "url_hien_thi": defang(refang(url)),
@@ -121,6 +129,7 @@ def check_url(url: str) -> dict:
         "khuyen_cao": kc,
         "diem_mo_hinh": round(diem_mo_hinh, 4),
         "gia_mao_ten_mien": gia_mao,
+        "ten_mien_chinh_thuc": chinh_thuc,
         "dieu_chinh": dieu_chinh,
         "giai_thich": giai_thich_diem(url, b),
         "mo_hinh": f"{b['model_name']} v{b['version']}",
