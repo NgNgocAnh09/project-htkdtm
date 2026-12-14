@@ -17,6 +17,16 @@ python ml_url/train.py
 python ml_url/predict.py "hxxp://vietcombank-xacminh[.]top/login"
 ```
 
+## Phát hiện tên miền giả mạo ký tự gần giống (`lookalike.py`)
+Bắt các kiểu giả mạo mà mô hình lexical hay bỏ sót vì URL trông "sạch":
+`vietc0mbank` (số thay chữ), `vletcombank` (lệch 1 ký tự), `vietcombank.top`
+(đúng tên, sai đuôi), tên miền punycode `xn--`. Khi phát hiện, `check_url` thêm
+bằng chứng và nâng điểm tối thiểu (50% nếu lệch ký tự, 75% nếu thay số/punycode/sai đuôi).
+```bash
+python ml_url/lookalike.py "hxxps://vletcombank[.]com/" "m0m0[.]vn"
+```
+Đo trên 799 URL lành tính tiếng Việt: chỉ 1 URL bị gắn cờ (vietel.com.vn).
+
 ## Kiểm tra hàng loạt nhiều URL
 ```bash
 # File .txt mỗi dòng 1 URL (xem mẫu ml_url/vi_du/danh_sach_url_mau.txt)

@@ -70,3 +70,44 @@ def test_kiem_tra_hang_loat_khong_dung_khi_gap_url_loi():
     assert (df["muc_do"] == "Không hợp lệ").sum() == 1
     # URL nguy hiểm nhất được xếp lên đầu
     assert df.iloc[0]["muc_do"] == "Cao"
+
+
+# ---------- lookalike: tên miền giả mạo ký tự gần giống ----------
+from lookalike import check_lookalike, levenshtein, normalize_glyphs  # noqa: E402
+
+
+def test_levenshtein_va_chuan_hoa_ky_tu():
+    assert levenshtein("vletcombank", "vietcombank") == 1
+    assert normalize_glyphs("vietc0mbank") == "vietcombank"
+    assert normalize_glyphs("m0m0") == "momo"
+
+
+@pytest.mark.parametrize("url, thuong_hieu", [
+    ("hxxp://vietc0mbank[.]com/login", "vietcombank"),   # số 0 thay chữ o
+    ("hxxps://vletcombank[.]com/", "vietcombank"),        # l thay i
+    ("vietcombank[.]top", "vietcombank"),                 # đúng tên, sai đuôi
+    ("techc0mbank[.]vip", "techcombank"),
+    ("m0m0[.]vn", "momo"),
+    ("hxxps://netfiix-gt[.]com/", "netflix"),
+])
+def test_phat_hien_ten_mien_gia_mao(url, thuong_hieu):
+    kq = check_lookalike(url)
+    assert kq is not None and kq["thuong_hieu"] == thuong_hieu
+
+
+@pytest.mark.parametrize("url", [
+    "hxxps://www[.]vietcombank[.]com[.]vn/",   # tên miền chính thức
+    "hxxps://abbank[.]vn",                     # ngân hàng khác, tên ngắn
+    "hxxps://finance[.]yahoo[.]com",           # finance ~ binance nhưng khác chữ đầu
+    "hxxps://www[.]microsoft[.]us/",           # thương hiệu quốc tế, tên miền quốc gia hợp lệ
+])
+def test_khong_bao_nham_ten_mien_hop_le(url):
+    assert check_lookalike(url) is None
+
+
+def test_check_url_nang_diem_khi_gia_mao():
+    kq = check_url("hxxps://vletcombank[.]com/")
+    assert kq["gia_mao_ten_mien"]["thuong_hieu"] == "vietcombank"
+    assert kq["diem_nghi_ngo"] >= 0.5 > kq["diem_mo_hinh"]
+    assert kq["muc_do"] != "Thấp"
+    assert kq["dieu_chinh"]
