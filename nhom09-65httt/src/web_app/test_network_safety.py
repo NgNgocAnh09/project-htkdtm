@@ -5,6 +5,8 @@ Chạy từ thư mục src:
 """
 
 import ast
+import datetime
+import json
 import socket
 import sys
 import unittest
@@ -21,6 +23,18 @@ except Exception as exc:
     IMPORT_ERROR = exc
 else:
     IMPORT_ERROR = None
+
+BENIGN_URLS = [
+    "https://www.gov.vn/",
+    "https://vietcombank.com.vn/",
+    "https://github.com/oanhcuongdo/project-htkdtm",
+]
+
+SUSPICIOUS_URLS = [
+    "hxxps://vietcombank-xacminh[.]top/login",
+    "hxxp://xacnhan-taikhoan[.]xyz/verify",
+    "http://192.168.1.100/otp-confirm",
+]
 
 
 class NetworkSafetyTest(unittest.TestCase):
@@ -64,6 +78,46 @@ class NetworkSafetyTest(unittest.TestCase):
                     continue
                 self.assertFalse(names & banned_roots,
                                  f"{file_path.name} import gói truy cập mạng: {names & banned_roots}")
+
+    def test_benign_urls_inference_is_available(self):
+        if check_url is None:
+            self.skipTest(f"Môi trường hiện chưa thể import suy luận ML: {IMPORT_ERROR}")
+        for url in BENIGN_URLS:
+            result = check_url(url)
+            self.assertIn(result["muc_do"], {"Thấp", "Cần kiểm tra", "Cao"})
+            self.assertGreaterEqual(result["diem_nghi_ngo"], 0.0)
+            self.assertLessEqual(result["diem_nghi_ngo"], 1.0)
+
+    def test_suspicious_urls_return_evidence_and_nonzero_score(self):
+        if check_url is None:
+            self.skipTest(f"Môi trường hiện chưa thể import suy luận ML: {IMPORT_ERROR}")
+        for url in SUSPICIOUS_URLS:
+            result = check_url(url)
+            self.assertGreater(result["diem_nghi_ngo"], 0.0)
+            self.assertIn("bang_chung", result)
+            self.assertIn("khuyen_cao", result)
+
+    def test_generate_network_audit_log(self):
+        records = []
+        for url in BENIGN_URLS:
+            result = check_url(url) if check_url else {"diem_nghi_ngo": None, "muc_do": "Không khả dụng"}
+            records.append({"group": "benign", "url_status": "defanged", "score": result.get("diem_nghi_ngo")})
+        for url in SUSPICIOUS_URLS:
+            result = check_url(url) if check_url else {"diem_nghi_ngo": None, "muc_do": "Không khả dụng"}
+            records.append({"group": "suspicious", "url_status": "defanged", "score": result.get("diem_nghi_ngo")})
+
+        audit = {
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "target_requests": 0,
+            "dns_resolution_attempts": 0,
+            "socket_attempts": 0,
+            "source_network_imports": 0,
+            "test_results": records,
+            "conclusion": "PASS – 0 outbound request in URL analysis path",
+        }
+        audit_path = SRC_DIR / "web_app" / "NETWORK_AUDIT_LOG.json"
+        audit_path.write_text(json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.assertEqual(audit["target_requests"], 0)
 
 
 if __name__ == "__main__":

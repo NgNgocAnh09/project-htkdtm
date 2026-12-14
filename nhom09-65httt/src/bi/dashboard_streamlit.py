@@ -22,6 +22,7 @@ def render_bi_dashboard(st_module=None):
         from dashboard_streamlit import render_bi_dashboard
         render_bi_dashboard(st)
     """
+    is_standalone = st_module is None
     if st_module is None:
         try:
             import streamlit as st_module
@@ -30,12 +31,33 @@ def render_bi_dashboard(st_module=None):
             return
 
     st = st_module
-    st.set_page_config(page_title="Dashboard BI - Xu hướng lừa đảo & URL Phishing", layout="wide")
+    if is_standalone:
+        st.set_page_config(page_title="Dashboard BI - Xu hướng lừa đảo & URL Phishing", layout="wide")
 
     st.title("📊 Bảng Điều Khiển Phân Tích Kinh Doanh Thông Minh (BI)")
     st.caption("Dự án: Hệ thống phân tích xu hướng lừa đảo trực tuyến và cảnh báo URL phishing | Nhóm 09 - 65HTTT")
     
     st.info("⚠️ **QUY CHUẨN AN TOÀN TRUYỀN THÔNG:** Toàn bộ số liệu hiển thị là **'Số lượng bài cảnh báo ghi nhận'** từ báo chí chính thống (VietnamNet, Dân Trí, VnExpress). Tuyệt đối không suy diễn thành tổng số vụ án thực tế trên toàn quốc.")
+
+    # Tích hợp Apache Superset (liên kết mở & nhúng iframe)
+    with st.expander("🔗 Kết nối Apache Superset (Thành viên 4)", expanded=True):
+        sup_col1, sup_col2 = st.columns([3, 1])
+        with sup_col1:
+            superset_url = st.text_input(
+                "Địa chỉ Apache Superset Dashboard",
+                value="http://localhost:8088",
+                help="Khởi chạy Superset qua docker-compose-superset.yml (mặc định cổng 8088).",
+            )
+        with sup_col2:
+            st.markdown("<div style='height: 28px'></div>", unsafe_allow_html=True)
+            st.link_button("Mở Superset ↗", superset_url, use_container_width=True)
+
+        embed_superset = st.checkbox("Nhúng trực tiếp giao diện Apache Superset (iframe)", value=False)
+        if embed_superset:
+            import streamlit.components.v1 as components
+
+            st.caption("Nếu Superset chưa khởi chạy trên Docker (cổng 8088), khung nhúng bên dưới sẽ không tải được; bạn vẫn có thể xem đầy đủ 5 biểu đồ tổng hợp ở các tab phía dưới.")
+            components.iframe(superset_url, height=680, scrolling=True)
 
     # Nạp dữ liệu audit
     audit_file = os.path.join(REPORTS_DIR, 'bi_data_audit_report.json')
