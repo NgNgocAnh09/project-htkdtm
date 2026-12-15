@@ -31,7 +31,8 @@ def main():
     pho = pd.read_csv(os.path.join(REP, "du_doan_cv_phobert.csv"))
     P = base.merge(pho[["article_id", "phobert"]], on="article_id").merge(folds, on="article_id")
     P = P.rename(columns={"phobert": "PhoBERT fine-tune"})
-    models = ["Từ khóa (rule)", "TF-IDF + Logistic Regression", "TF-IDF + Linear SVM", "PhoBERT fine-tune"]
+    models = ["Từ khóa (rule)", "TF-IDF + Logistic Regression", "TF-IDF + Linear SVM",
+              "TF-IDF + từ khóa + LR", "PhoBERT fine-tune"]
 
     rows = []
     for m in models:
@@ -49,7 +50,7 @@ def main():
     best = res.sort_values("Macro-F1", ascending=False)["Mô hình"].iloc[0]
     labels = list(SHORT.keys())
     per = []
-    for m in ("TF-IDF + Logistic Regression", "PhoBERT fine-tune"):
+    for m in ("TF-IDF + Logistic Regression", "TF-IDF + từ khóa + LR", "PhoBERT fine-tune"):
         rep = classification_report(P.label, P[m], labels=labels, output_dict=True, zero_division=0)
         for l in labels:
             per.append({"Mô hình": m, "Nhóm": SHORT[l], "Precision": round(rep[l]["precision"], 3),
@@ -73,11 +74,12 @@ def main():
 
     fig, ax = plt.subplots(figsize=(7.5, 3.8))
     x = np.arange(len(models))
-    ax.bar(x, res["Macro-F1 TB 5 fold"], yerr=res["± độ lệch"], color=["#9aa5b1", "#5b8db8", "#5b8db8", "#2f5f8a"], capsize=4)
+    ax.bar(x, res["Macro-F1 TB 5 fold"], yerr=res["± độ lệch"], color=["#9aa5b1", "#5b8db8", "#5b8db8", "#2e8b57", "#2f5f8a"], capsize=4)
     for i, v in enumerate(res["Macro-F1"]):
-        ax.text(i, v + 0.05, f"{v:.3f}".replace(".", ","), ha="center", fontsize=9)
-    ax.axhline(0.8, ls="--", color="#c0392b", lw=1); ax.text(3.45, 0.81, "mục tiêu 0,80", color="#c0392b", fontsize=8, ha="right")
-    ax.set_xticks(x, ["Từ khóa", "TF-IDF+LR", "TF-IDF+SVM", "PhoBERT"]); ax.set_ylim(0, 1)
+        top = res["Macro-F1 TB 5 fold"].iloc[i] + res["± độ lệch"].iloc[i]
+        ax.text(i, top + 0.02, f"{v:.3f}".replace(".", ","), ha="center", fontsize=9)
+    ax.axhline(0.8, ls="--", color="#c0392b", lw=1); ax.text(0.4, 0.81, "mục tiêu 0,80", color="#c0392b", fontsize=8, ha="right")
+    ax.set_xticks(x, ["Từ khóa", "TF-IDF+LR", "TF-IDF+SVM", "TF-IDF+từ khóa", "PhoBERT"]); ax.set_ylim(0, 1)
     ax.set(ylabel="Macro-F1", title="So sánh Macro-F1 (5-fold theo nhóm sự kiện)")
     fig.tight_layout(); fig.savefig(os.path.join(REP, "so_sanh_macro_f1.png"), dpi=150); plt.close(fig)
 

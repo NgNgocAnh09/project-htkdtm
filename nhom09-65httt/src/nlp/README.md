@@ -27,10 +27,10 @@ Gán nhãn hàng loạt cho bảng tin tức để nạp vào PostgreSQL / Super
 ```bash
 python nlp/predict.py --csv data/processed/news_articles.csv --out data/nlp/news_articles_predicted.csv
 ```
-Mặc định hàm dùng TF-IDF + Logistic Regression (`models/nlp_tfidf_lr.pkl`), mô hình có Macro-F1
+Mặc định hàm dùng TF-IDF + từ khóa + Logistic Regression (`models/nlp_tfidf_lr.pkl`), mô hình có Macro-F1
 cao nhất khi đánh giá 5-fold, chạy nhẹ, không cần GPU. Muốn dùng PhoBERT đã fine-tune thì đặt
 `NLP_MODEL=phobert` (cần torch, transformers và thư mục `models/phobert_scam_cls/`,
-gửi kèm riêng vì nặng khoảng 270 MB).
+khoảng 270 MB; tạo lại bằng notebook `nlp/PhoBERT_Colab.ipynb`).
 
 ## Tệp chính
 | Tệp | Nội dung |
@@ -38,9 +38,27 @@ gửi kèm riêng vì nặng khoảng 270 MB).
 | `nlp/ANNOTATION_GUIDELINE.md` | Hướng dẫn gán nhãn, 10 nhóm thủ đoạn, ánh xạ sang SCAM_xx |
 | `nlp/manual_labels.py` | Nhãn gán thủ công 247 bài |
 | `nlp/text_utils.py` | Làm sạch, tách từ PyVi, trích thực thể (tổ chức bị giả mạo, kênh liên lạc) |
-| `nlp/train_baseline.py` | Baseline từ khóa, TF-IDF + LR, TF-IDF + SVM |
+| `nlp/keyword_features.py` | Đặc trưng từ khóa theo nhóm, lấy từ định nghĩa nhãn |
+| `nlp/train_baseline.py` | Baseline từ khóa, TF-IDF + LR, TF-IDF + SVM, TF-IDF + từ khóa + LR; kiểm tra độ ổn định |
 | `nlp/train_phobert.py` | Fine-tune PhoBERT |
+| `nlp/PhoBERT_Colab.ipynb` | Chạy `train_phobert.py` trên Google Colab (tải lên `phobert_colab_input.zip`) |
 | `nlp/evaluate.py` | Đánh giá tổng hợp, biểu đồ |
 | `nlp/predict.py` | Hàm suy luận |
 | `data/nlp/articles_labeled.csv` | 247 bài đã gán nhãn |
 | `reports/nlp/` | Kết quả, biểu đồ, danh sách lỗi |
+
+## Kết quả (chạy lại 15/12/2026, 247 bài)
+
+| Mô hình | Macro-F1 (5-fold chính) | TB 10 cách chia 5-fold | 50 bài mới nhất |
+|---|---|---|---|
+| TF-IDF + LR (cũ) | 0,644 | 0,671 ± 0,023 | 0,588 |
+| TF-IDF + SVM | 0,612 | 0,671 ± 0,010 | 0,591 |
+| **TF-IDF + từ khóa + LR (đang dùng)** | **0,729** | **0,753 ± 0,014** | **0,779** |
+| PhoBERT fine-tune (15 epoch) | 0,699 | – | – |
+
+- **Chưa đạt mục tiêu 0,80 của đề cương.** Accuracy ở 5-fold chính là 76,1%, PhoBERT là 78,1%.
+- "50 bài mới nhất": học từ 197 bài cũ hơn, kiểm tra trên khoảng 20% bài đăng sau cùng. Tập này nhỏ, nhiều nhóm chỉ có 2–3 bài, nên con số dao động mạnh.
+- Cấu hình được chọn sau khi so khoảng 10 biến thể trên chính 247 bài, nên kết quả có thể hơi lạc quan. Từ khóa chỉ lấy từ định nghĩa nhãn trong `ANNOTATION_GUIDELINE.md`. Dùng toàn bộ từ khóa của baseline cho kết quả CV cao hơn (khoảng 0,79), nhưng không chọn vì không loại trừ được việc từ khóa đã được viết theo chính các bài này.
+- PhoBERT chạy lại 15/12/2026 trên Colab (GPU T4), cùng 5 fold với các mô hình khác. Lần đầu dùng 6 epoch chỉ đạt 0,534 vì chưa học đủ, sau đó tăng lên 15 epoch.
+- Nhóm còn yếu: chạy việc/chạy án (F1 0,40, chỉ 7 bài) và lừa đảo khác (0,59).
+- Chi tiết: `reports/nlp/ket_qua_baseline.csv`, `do_on_dinh.csv`, `chi_so_tung_nhom.csv`, `loi_du_doan.csv`.
