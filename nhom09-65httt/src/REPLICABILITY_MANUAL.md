@@ -65,10 +65,13 @@ Chạy lần lượt 2 pipeline ETL (Luồng A & Luồng B):
 # 1. Chạy Luồng A (Bài viết, chuẩn hóa múi giờ, SimHash khử trùng lặp)
 python etl/etl_news.py
 
-# 2. Chạy Luồng B (Nạp PhiUSIIL, defanging, trích xuất lexical, Domain-based split)
-python etl/etl_phiusiil.py
+# 2. Chạy Luồng B (PhishTank, defanging, trích xuất lexical, Domain-based split)
+python etl/etl_phishtank.py
 ```
 *Kết quả:* Hệ thống sẽ tự động tạo và làm sạch dữ liệu trong thư mục `data/processed/`.
+
+Các pipeline có thể ghi đè dữ liệu đã xử lý; hãy sao lưu dữ liệu cần giữ trước khi chạy.
+Hướng dẫn cài và chạy giao diện web nằm trong `web_app/README.md`.
 
 ### Bước 3: Khởi tạo Cơ sở dữ liệu PostgreSQL
 Kết nối vào máy chủ PostgreSQL cục bộ hoặc qua pgAdmin/DBeaver, sau đó thực thi lần lượt 3 tệp SQL trong thư mục `sql/`:

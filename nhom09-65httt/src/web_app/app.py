@@ -23,10 +23,16 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from ml_url.predict import check_url  # noqa: E402
+from web_app.message_samples import load_collected_samples  # noqa: E402
 # pyrefly: ignore[missing-import]
 from nlp.manual_labels import GROUPS  # noqa: E402
 # pyrefly: ignore[missing-import]
 from nlp.predict import classify_article  # noqa: E402
+from nlp.explain import explain_article  # noqa: E402
+# pyrefly: ignore[missing-import]
+from nlp.message_signals import extract_links, score_message  # noqa: E402
+# pyrefly: ignore[missing-import]
+from nlp.message_model import combine_risk, predict_message  # noqa: E402
 
 
 OFFICIAL_DOMAINS = {
@@ -44,6 +50,7 @@ BLACKLIST_DOMAINS = {
 SUSPICIOUS_EXTENSIONS = {".tk", ".ml", ".ga", ".cf", ".gq", ".top", ".xyz", ".cfd", ".work"}
 
 GROUP_LABEL_MAP = {name: desc for name, desc, _ in GROUPS.values()}
+GROUP_CODES = {name: codes for name, _, codes in GROUPS.values()}
 
 SAMPLE_MESSAGES = {
     "-- Chọn mẫu thử nhanh --": "",
@@ -193,18 +200,29 @@ def get_root_domain(host: str) -> str:
 
 
 def extract_urls_from_text(text: str) -> list[str]:
-    """Tách chuỗi URL (kể cả dạng đã defang hxxp/[.]) từ văn bản thuần offline."""
-    if not text:
-        return []
-    candidates = re.findall(r"(?:hxxps?|https?)://[^\s<>\"'()]+", text, flags=re.IGNORECASE)
-    seen: set[str] = set()
-    urls: list[str] = []
-    for raw in candidates:
-        cleaned = raw.rstrip(".,;:!?)")
-        if cleaned and cleaned not in seen:
-            seen.add(cleaned)
-            urls.append(cleaned)
-    return urls
+    """Tách URL từ văn bản thuần offline: có hoặc không có tiền tố http/hxxp, kể cả dạng [.]."""
+    return extract_links(text or "")
+
+
+def render_message_urls(st_module, text: str) -> None:
+    """Phân tích URL độc lập với kết quả mô hình phân loại nội dung."""
+    urls = extract_urls_from_text(text)
+    st_module.markdown("#### Liên kết phát hiện trong nội dung (Quét ML offline)")
+    if not urls:
+        st_module.write("Không phát hiện đường link trong nội dung.")
+        return
+    for url in urls:
+        rule = rule_evaluate(url)
+        try:
+            result = check_url(url)
+            st_module.info(
+                f"URL (đã che): `{result['url_hien_thi']}` | "
+                f"Luật: **{rule['label']}** | Mức ML: **{result['muc_do']}** ({result['diem_nghi_ngo']:.2%})"
+            )
+            if result["bang_chung"]:
+                st_module.caption("Bằng chứng: " + "; ".join(result["bang_chung"]))
+        except Exception:
+            st_module.warning("Không thể phân tích một URL; hãy kiểm tra định dạng và mô hình URL.")
 
 
 @lru_cache(maxsize=1)
@@ -375,7 +393,7 @@ def rule_evaluate(value: str) -> dict:
             "status": "ALLOW",
             "label": "Danh sách trắng (Chính thống / TV3)",
             "score": 0.0,
-            "reason": "Tên miền khớp tập Whitelist chính thống (giảm báo động nhầm False Positive).",
+            "reason": "Tên miền khớp danh sách tham khảo chính thống / TV3; điều này không đảm bảo đường dẫn hoặc nội dung an toàn.",
             "whitelist_size": len(whitelist_domains),
             "blacklist_size": len(blacklist_hosts),
         }
@@ -684,6 +702,38 @@ def render_url_check(st_module) -> None:
             st_module.dataframe(rows, width="stretch", hide_index=True)
 
 
+RISK_STYLE = {"Cao": "error", "Trung bình": "warning", "Thấp": "success"}
+RISK_TEXT = {
+    "Cao": "Tin rất giống tin rác hoặc lừa đảo. Không bấm link, không cung cấp OTP/mật khẩu, không chuyển tiền.",
+    "Trung bình": "Tin có dấu hiệu đáng ngờ. Hãy tự liên hệ tổ chức qua số/website chính thức để xác minh.",
+    "Thấp": "Ít dấu hiệu rác hoặc lừa đảo được nhận diện, nhưng hệ thống vẫn có thể bỏ sót. Luôn cảnh giác với yêu cầu chuyển tiền.",
+}
+
+
+def render_signal_result(st_module, signals: dict, model_res=None) -> None:
+    """Hiển thị mức nguy cơ, điểm mô hình tin nhắn và từng dấu hiệu tìm thấy."""
+    st_module.subheader("Mức nguy cơ của tin nhắn")
+    level = signals["muc_do"]
+    getattr(st_module, RISK_STYLE[level])(f"**Nguy cơ: {level}**. {RISK_TEXT[level]}")
+    if model_res is not None:
+        c1, c2 = st_module.columns(2)
+        c1.metric("Mô hình: khả năng là tin rác hoặc nghi ngờ lừa đảo", f"{model_res['diem']:.0%}")
+        c2.metric("Điểm dấu hiệu", signals["diem"])
+        st_module.caption("Mô hình phát hiện **tin rác hoặc nghi ngờ lừa đảo** (dữ liệu học gộp quảng cáo rác với lừa đảo, "
+                          "nên mô hình không phân biệt được hai loại này). Học từ 250 tin của bộ vietnamese_sms_dataset "
+                          "(CC BY 4.0, Trần Nguyễn Thái Tuấn và cộng sự; nhãn do tác giả bộ dữ liệu gán) và 90 tin do AI soạn "
+                          "để bù tin nhắn cá nhân. Chưa được kiểm tra đầy đủ trên tin nhắn cá nhân thật; "
+                          "các chỉ số cũ cần được tính lại sau khi thay đổi quy tắc cảnh báo.")
+    if signals["dau_hieu"]:
+        rows = [{"Dấu hiệu": d["ten"], "Trọng số": d["trong_so"],
+                 "Tìm thấy": ", ".join(d["bang_chung"][:5])} for d in signals["dau_hieu"]]
+        st_module.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+    else:
+        st_module.write("Không tìm thấy dấu hiệu nào trong danh sách.")
+    st_module.caption("Bộ chấm dựa trên dấu hiệu cảnh báo phổ biến (không phải mô hình học máy); "
+                      "ngưỡng: ≥6 điểm = Cao, 3–5 = Trung bình.")
+
+
 def render_message_analysis(st_module) -> None:
     render_hero(
         st_module,
@@ -695,12 +745,35 @@ def render_message_analysis(st_module) -> None:
         "Kết quả phân loại chỉ mang tính hỗ trợ nhận diện rủi ro từ mô hình NLP, không thay thế "
         "kết luận điều tra chính thức. Tuyệt đối không cung cấp mã OTP hoặc chuyển tiền."
     )
+    st_module.caption("Quy trình: (1) chấm dấu hiệu lừa đảo của tin nhắn, (2) quét link bằng mô hình URL, "
+                      "(3) nếu có dấu hiệu, gợi ý nhóm thủ đoạn bằng mô hình học từ 247 bài báo. "
+                      "Chất lượng trên tin nhắn thực tế chưa được đánh giá đầy đủ.")
 
-    selected_sample = st_module.selectbox("Chọn mẫu tin nhắn thử nghiệm nhanh (tùy chọn)", list(SAMPLE_MESSAGES.keys()))
-    default_text = SAMPLE_MESSAGES[selected_sample]
+    sample_sources = {
+        "Mẫu thử nhanh": [
+            {"id": title, "title": title, "text": content, "source": "Mẫu minh họa viết sẵn"}
+            for title, content in SAMPLE_MESSAGES.items() if content
+        ],
+        **load_collected_samples(SRC_DIR),
+    }
+    source_name = st_module.selectbox("Nguồn mẫu nội dung", list(sample_sources))
+    samples = sample_sources[source_name]
+    selected_index = st_module.selectbox(
+        "Chọn mẫu để điền nội dung (tùy chọn)",
+        [None, *range(len(samples))],
+        format_func=lambda index: "-- Tự nhập nội dung --" if index is None else (
+            f"{index + 1}. {samples[index]['title']}"
+        ),
+        key="message_sample_selection_" + source_name,
+    )
+    selected = samples[selected_index] if selected_index is not None else None
+    selection = (source_name, selected_index)
+    if st_module.session_state.get("message_sample_active") != selection:
+        st_module.session_state["message_analysis_text"] = selected["text"] if selected else ""
+        st_module.session_state["message_sample_active"] = selection
     text_input = st_module.text_area(
         "Dán nội dung tin nhắn SMS / Zalo / Email hoặc đoạn bài viết cần phân tích",
-        value=default_text,
+        key="message_analysis_text",
         height=150,
         placeholder="Ví dụ: Nhận cuộc gọi tự xưng công an thông báo liên quan vụ án rửa tiền...",
     )
@@ -711,20 +784,50 @@ def render_message_analysis(st_module) -> None:
             st_module.error("Vui lòng nhập nội dung tối thiểu 10 ký tự để mô hình NLP phân tích.")
             return
 
+        # (1) Tin này có dấu hiệu lừa đảo không? -> bộ chấm dấu hiệu (giải thích được)
+        signals = score_message(text_input, url_checker=check_url)
+        try:
+            model_res = predict_message(text_input)
+        except Exception as exc:  # mô hình lỗi thì vẫn còn bộ chấm dấu hiệu
+            st_module.warning(f"Không chạy được mô hình tin nhắn: {exc}")
+            model_res = None
+        signals["muc_do"] = combine_risk(signals["muc_do"], model_res)
+        render_signal_result(st_module, signals, model_res)
+
+        # (2) Link trong nội dung -> mô hình URL (độc lập)
+        render_message_urls(st_module, text_input)
+
+        # (3) Nếu có dấu hiệu thì thuộc nhóm thủ đoạn nào? -> mô hình học từ 247 bài báo
         try:
             nlp_res = classify_article(text_input, top_k=3)
         except Exception as exc:
             st_module.error(f"Không thể chạy mô hình NLP: {exc}")
             return
 
-        st_module.subheader("Kết quả phân loại kịch bản lừa đảo")
-        c1, c2, c3, c4 = st_module.columns(4)
-        c1.metric("Nhóm thủ đoạn", nlp_res["nhom_thu_doan"])
-        c2.metric("Độ tin cậy NLP", f"{nlp_res['do_tin_cay']:.2%}")
-        c3.metric("Mã kịch bản BCA", nlp_res["ma_scam_lien_quan"])
-        c4.metric("Đánh giá nội dung", "Có dấu hiệu thủ đoạn" if nlp_res["la_bai_lua_dao"] else "Không phải thủ đoạn LĐ")
+        if signals["muc_do"] == "Thấp":
+            with st_module.expander("Nhóm thủ đoạn gần nhất theo mô hình bài báo (tham khảo, vì tin ít dấu hiệu)"):
+                st_module.write(f"{nlp_res['nhom_thu_doan']} – {nlp_res['mo_ta']}")
+                st_module.caption("Mô hình này luôn chọn một nhóm, kể cả với tin bình thường, nên không dùng để kết luận.")
+            return
 
-        st_module.info(f"**Mô tả nhóm thủ đoạn:** {nlp_res['mo_ta']}")
+        st_module.subheader("Nhóm thủ đoạn gần nhất (mô hình học từ bài báo)")
+        group, prob = nlp_res["nhom_thu_doan"], nlp_res["do_tin_cay"]
+        if group == "KHONG_PHAI_LUA_DAO":
+            # Bộ chấm đã thấy dấu hiệu nhưng mô hình bài báo (chưa từng học tin nhắn) chọn "không phải lừa đảo"
+            # -> hiển thị nhóm lừa đảo có điểm cao nhất kế tiếp.
+            alt = next(((g, p) for g, p in nlp_res["top_k"] if g != "KHONG_PHAI_LUA_DAO"), None)
+            st_module.caption("Mô hình bài báo xếp tin này là 'không phải lừa đảo' vì chưa từng học từ tin nhắn; "
+                              "bên dưới là nhóm lừa đảo gần nhất trong top 3.")
+            if alt:
+                group, prob = alt
+        c1, c2, c3 = st_module.columns(3)
+        c1.metric("Nhóm thủ đoạn", group)
+        c2.metric("Điểm dự đoán NLP", f"{prob:.2%}")
+        c3.metric("Mã kịch bản BCA", GROUP_CODES.get(group, "-"))
+
+        st_module.caption("Điểm dự đoán là đầu ra của mô hình, không phải xác suất đã được kiểm chứng rằng nội dung là lừa đảo.")
+
+        st_module.info(f"**Mô tả nhóm thủ đoạn:** {GROUP_LABEL_MAP.get(group, '')}")
 
         col_left, col_right = st_module.columns(2)
         with col_left:
@@ -749,26 +852,28 @@ def render_message_analysis(st_module) -> None:
             ])
             st_module.dataframe(top_df, width="stretch", hide_index=True)
 
-        # Tự động phát hiện và kiểm tra offline các URL có trong nội dung tin nhắn
-        urls_in_msg = extract_urls_from_text(text_input)
-        st_module.markdown("#### Liên kết phát hiện trong nội dung (Quét ML offline)")
-        if not urls_in_msg:
-            st_module.write("Không phát hiện đường dẫn URL nào trong đoạn văn bản vừa nhập.")
-        else:
-            for u in urls_in_msg:
-                rule = rule_evaluate(u)
-                try:
-                    ml_res = check_url(u)
-                    st_module.error(
-                        f"URL (đã che): `{ml_res['url_hien_thi']}` | "
-                        f"Luật: **{rule['label']}** | Mức ML: **{ml_res['muc_do']}** ({ml_res['diem_nghi_ngo']:.2%})"
-                    )
-                    if ml_res["bang_chung"]:
-                        st_module.caption("Bằng chứng: " + "; ".join(ml_res["bang_chung"]))
-                except ValueError as exc:
-                    st_module.warning(f"Phát hiện chuỗi dạng URL `{u}` nhưng không hợp lệ: {exc}")
-                except Exception as exc:
-                    st_module.warning(f"Không thể chấm điểm ML cho `{u}`: {exc}")
+        if "phobert" not in nlp_res.get("mo_hinh", "").lower():
+            try:
+                explanation = explain_article(text_input, nhom=group)
+                tables = []
+                for label, key in (("Ủng hộ", "ung_ho"), ("Phản đối", "phan_doi")):
+                    rows = [{"Từ / cụm từ": item["tu"], "Nguồn": item["loai"],
+                             "Đóng góp": f"{item['dong_gop']:+.2f}"}
+                            for item in explanation[key]]
+                    if rows:
+                        tables.append((label, pd.DataFrame(rows)))
+            except Exception:
+                explanation = None
+            if explanation is not None:
+                title = ("Vì sao mô hình chọn nhóm này?" if group == nlp_res["nhom_thu_doan"]
+                         else "Những từ liên quan đến nhóm này")
+                st_module.markdown(f"#### {title}")
+                st_module.caption("Cho biết mô hình dựa vào từ nào, không phải bằng chứng nội dung là lừa đảo.")
+                if not tables:
+                    st_module.write("Mô hình không nhận ra từ nào trong nội dung này.")
+                for label, table in tables:
+                    st_module.write(label)
+                    st_module.dataframe(table, width="stretch", hide_index=True)
 
         st_module.caption(f"Mô hình sử dụng: {nlp_res.get('mo_hinh', 'TF-IDF + Logistic Regression')}")
 
@@ -874,7 +979,7 @@ def render_alert_repository(st_module) -> None:
     k1, k2, k3, k4 = st_module.columns(4)
     k1.metric("Số lượng bài cảnh báo ghi nhận", len(filtered))
     k2.metric("Số nguồn báo phù hợp", int(filtered["publisher"].nunique()) if not filtered.empty else 0)
-    k3.metric("Độ tin cậy NLP TB", f"{filtered['pred_do_tin_cay'].mean():.2%}" if not filtered.empty else "N/A")
+    k3.metric("Điểm dự đoán NLP TB", f"{filtered['pred_do_tin_cay'].mean():.2%}" if not filtered.empty else "N/A")
     k4.metric("Bài trùng lặp trong KQ", int(filtered["is_duplicate"].sum()) if not filtered.empty else 0)
 
     if filtered.empty:
@@ -890,7 +995,7 @@ def render_alert_repository(st_module) -> None:
         "publisher": "Nguồn tin",
         "month_year": "Tháng",
         "pred_nhom_thu_doan": "Nhóm thủ đoạn",
-        "pred_do_tin_cay": "Độ tin cậy",
+        "pred_do_tin_cay": "Điểm dự đoán",
         "pred_ma_scam_lien_quan": "Mã SCAM",
         "pred_to_chuc_bi_gia_mao": "Tổ chức bị giả mạo",
         "pred_kenh_lien_lac": "Kênh liên lạc",
@@ -923,7 +1028,7 @@ def render_alert_repository(st_module) -> None:
     st_module.write(row["clean_content"])
     st_module.write(
         f"**Phân loại NLP:** `{row['pred_nhom_thu_doan']}` ({row['nhom_mo_ta']}) – "
-        f"Độ tin cậy: **{row['pred_do_tin_cay']:.2%}** | Mã SCAM: `{row['pred_ma_scam_lien_quan']}`"
+        f"Điểm dự đoán: **{row['pred_do_tin_cay']:.2%}** | Mã SCAM: `{row['pred_ma_scam_lien_quan']}`"
     )
     if row["pred_to_chuc_bi_gia_mao"] or row["pred_kenh_lien_lac"]:
         st_module.write(

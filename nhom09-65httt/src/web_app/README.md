@@ -19,9 +19,19 @@ Chạy từ thư mục `src/`:
 
 ```powershell
 python -m pip install -r web_app/requirements.txt
-python -m pip install -r ml_url/requirements.txt
-streamlit run web_app/app.py
+python -m streamlit run web_app/app.py
 ```
+
+Danh sách phụ thuộc trên bao gồm PyVi và scikit-learn 1.7.2. Mô hình NLP
+phải được huấn luyện với phiên bản scikit-learn tương thích. Nếu xuất hiện cảnh báo
+khác phiên bản hoặc lỗi `LogisticRegression` thiếu `multi_class`, sao lưu mô hình
+và các dữ liệu/báo cáo NLP cần giữ, sau đó chạy `python nlp/train_baseline.py`
+để tạo lại mô hình. Lệnh này ghi đè mô hình và một số tệp trong `data/nlp/`,
+`reports/nlp/`; kết quả có thể khác mô hình trước đó.
+
+Mô hình NLP huấn luyện trên bài báo và chỉ trả về một nhóm chính. Điểm dự đoán
+không phải xác suất đã được kiểm chứng cho tin nhắn thực tế. Danh sách tên miền
+là danh sách tham khảo tĩnh, không đảm bảo một đường dẫn an toàn.
 
 Ứng dụng chạy tại địa chỉ do Streamlit cung cấp, thường là `http://localhost:8501`.
 Địa chỉ này là địa chỉ máy chủ ứng dụng; dữ liệu URL người dùng không được gửi ra ngoài.

@@ -330,6 +330,11 @@
             <div class="space-y-3">
               <h3 class="text-sm font-bold text-slate-900">Top 3 nhóm thủ đoạn có xác suất cao nhất</h3>
               <div id="nlp-topk" class="space-y-2"></div>
+              <div id="nlp-explanation" class="hidden space-y-3 border-t border-slate-200 pt-3">
+                <h3 class="text-sm font-bold text-slate-900">Vì sao mô hình chọn nhóm này?</h3>
+                <p class="text-xs text-slate-500">Cho biết mô hình dựa vào từ nào, không phải bằng chứng nội dung là lừa đảo.</p>
+                <div id="nlp-explanation-content" class="space-y-3"></div>
+              </div>
             </div>
           </div>
 
@@ -785,6 +790,10 @@
       const text = document.getElementById('nlp-input').value;
       const errEl = document.getElementById('nlp-error');
       const resEl = document.getElementById('nlp-result');
+      const explanationEl = document.getElementById('nlp-explanation');
+      const explanationContent = document.getElementById('nlp-explanation-content');
+      explanationEl.classList.add('hidden');
+      explanationContent.replaceChildren();
       errEl.classList.add('hidden');
       try {
         const resp = await fetch('/api/analyze-message', {
@@ -820,6 +829,47 @@
           div.append(left, right);
           topk.appendChild(div);
         });
+
+        const explanation = data.nlp.explanation;
+        if (explanation && !String(data.nlp.model_name || '').toLowerCase().includes('phobert')) {
+          const groups = [['Ủng hộ', explanation.ung_ho || []], ['Phản đối', explanation.phan_doi || []]];
+          if (groups.every(([, items]) => items.length === 0)) {
+            const empty = document.createElement('p');
+            empty.className = 'text-xs text-slate-600';
+            empty.textContent = 'Mô hình không nhận ra từ nào trong nội dung này.';
+            explanationContent.appendChild(empty);
+          }
+          groups.forEach(([label, items]) => {
+            if (!items.length) return;
+            const heading = document.createElement('h4');
+            heading.className = 'text-xs font-semibold text-slate-700';
+            heading.textContent = label;
+            explanationContent.appendChild(heading);
+            const table = document.createElement('table');
+            table.className = 'w-full text-xs text-left';
+            const header = document.createElement('tr');
+            ['Từ / cụm từ', 'Nguồn', 'Đóng góp'].forEach(text => {
+              const cell = document.createElement('th');
+              cell.className = 'p-1 text-slate-500';
+              cell.textContent = text;
+              header.appendChild(cell);
+            });
+            table.appendChild(header);
+            items.forEach(item => {
+              const row = document.createElement('tr');
+              const value = Number(item.dong_gop);
+              [item.tu, item.loai, `${value >= 0 ? '+' : ''}${value.toFixed(2)}`].forEach(text => {
+                const cell = document.createElement('td');
+                cell.className = 'p-1 text-slate-700';
+                cell.textContent = text;
+                row.appendChild(cell);
+              });
+              table.appendChild(row);
+            });
+            explanationContent.appendChild(table);
+          });
+          explanationEl.classList.remove('hidden');
+        }
 
         const urlsWrap = document.getElementById('nlp-urls');
         urlsWrap.innerHTML = '';

@@ -4,7 +4,9 @@ TV2 - Bước 3: Fine-tune PhoBERT (vinai/phobert-base) phân loại nhóm thủ
 - Đầu vào: văn bản đã tách từ bằng PyVi (PhoBERT yêu cầu tách từ, VD 'lừa_đảo')
 - Đánh giá: dùng lại đúng 5 fold (StratifiedGroupKFold theo sự kiện) của baseline -> so sánh công bằng
 - Sau khi đánh giá, huấn luyện lại trên toàn bộ 247 bài và lưu trọng số vào models/phobert_scam_cls/
-Chạy (CPU được, khoảng 25-35 phút): python nlp/train_phobert.py [--folds 0,1,2,3,4] [--final]
+Tự dùng GPU nếu có. Trọng số lưu dạng pytorch_model.bin (fp16, khoảng 270 MB).
+Chạy: python nlp/train_phobert.py [--folds 0,1,2,3,4] [--final]
+Máy yếu thì dùng notebook nlp/PhoBERT_Colab.ipynb trên Google Colab.
 """
 import argparse
 import json
@@ -24,8 +26,9 @@ DATA = os.path.join(BASE, "data", "nlp")
 REP = os.path.join(BASE, "reports", "nlp")
 MODEL_OUT = os.path.join(BASE, "models", "phobert_scam_cls")
 NAME = "vinai/phobert-base"
-MAXLEN, BS, EPOCHS, LR = 96, 8, 6, 3e-5
+MAXLEN, BS, EPOCHS, LR = 96, 8, 15, 3e-5  # 6 epoch: loss còn đang giảm, mô hình chưa học đủ
 SEED = 42
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 torch.set_num_threads(os.cpu_count() or 2)
 
 
@@ -43,16 +46,17 @@ def encode(tok, texts, labels=None):
 
 def train_one(tok, tr_texts, tr_y, n_labels, class_w):
     torch.manual_seed(SEED)
-    model = AutoModelForSequenceClassification.from_pretrained(NAME, num_labels=n_labels)
+    model = AutoModelForSequenceClassification.from_pretrained(NAME, num_labels=n_labels).float().to(DEVICE)
     dl = DataLoader(encode(tok, tr_texts, tr_y), batch_size=BS, shuffle=True)
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.01)
     steps = len(dl) * EPOCHS
     sch = get_linear_schedule_with_warmup(opt, int(0.1 * steps), steps)
-    loss_fn = torch.nn.CrossEntropyLoss(weight=torch.tensor(class_w, dtype=torch.float))
+    loss_fn = torch.nn.CrossEntropyLoss(weight=torch.tensor(class_w, dtype=torch.float).to(DEVICE))
     model.train()
     for ep in range(EPOCHS):
         tot = 0
-        for ids, mask, y in dl:
+        for batch in dl:
+            ids, mask, y = (b.to(DEVICE) for b in batch)
             out = model(input_ids=ids, attention_mask=mask)
             loss = loss_fn(out.logits, y)
             loss.backward()
@@ -67,7 +71,7 @@ def train_one(tok, tr_texts, tr_y, n_labels, class_w):
 def predict_proba(model, tok, texts):
     model.eval()
     dl = DataLoader(encode(tok, texts), batch_size=16)
-    out = [torch.softmax(model(input_ids=i, attention_mask=m).logits, -1).numpy() for i, m in dl]
+    out = [torch.softmax(model(input_ids=i.to(DEVICE), attention_mask=m.to(DEVICE)).logits, -1).cpu().numpy() for i, m in dl]
     return np.vstack(out)
 
 
@@ -77,6 +81,7 @@ def main():
     ap.add_argument("--final", action="store_true")
     a = ap.parse_args()
     os.makedirs(REP, exist_ok=True)
+    print("Thiết bị:", DEVICE, flush=True)
 
     df = pd.read_csv(os.path.join(DATA, "articles_labeled.csv"))
     folds = pd.read_csv(os.path.join(DATA, "cv_folds.csv"))
@@ -113,7 +118,9 @@ def main():
         m.config.id2label = {i: l for l, i in l2i.items()}
         m.config.label2id = l2i
         os.makedirs(MODEL_OUT, exist_ok=True)
-        m.save_pretrained(MODEL_OUT, safe_serialization=True)
+        m = m.half().cpu()
+        m.config.save_pretrained(MODEL_OUT)
+        torch.save({k: v.clone() for k, v in m.state_dict().items()}, os.path.join(MODEL_OUT, "pytorch_model.bin"))
         tok.save_pretrained(MODEL_OUT)
         json.dump({"maxlen": MAXLEN, "epochs": EPOCHS, "lr": LR, "batch_size": BS, "base": NAME},
                   open(os.path.join(MODEL_OUT, "train_config.json"), "w"))

@@ -79,7 +79,7 @@ def classify_article(text: str, top_k: int = 3) -> dict:
         "top_k": [(labels[i], round(float(p[i]), 4)) for i in order],
         "la_bai_lua_dao": best != "KHONG_PHAI_LUA_DAO",
         **ents,
-        "mo_hinh": "PhoBERT fine-tune" if _cache["kind"] == "phobert" else "TF-IDF + Logistic Regression",
+        "mo_hinh": "PhoBERT fine-tune" if _cache["kind"] == "phobert" else _cache["bundle"].get("name", "TF-IDF + Logistic Regression"),
     }
 
 

@@ -26,6 +26,7 @@ if str(SRC_DIR) not in sys.path:
 from ml_url.predict import check_url  # noqa: E402
 from nlp.manual_labels import GROUPS  # noqa: E402
 from nlp.predict import classify_article  # noqa: E402
+from nlp.explain import explain_article  # noqa: E402
 from web_app.app import (  # noqa: E402
     GROUP_LABEL_MAP,
     SAMPLE_MESSAGES,
@@ -151,6 +152,12 @@ def api_analyze_message(req: MessageRequest) -> dict:
     if not req.text or len(req.text.strip()) < 10:
         raise HTTPException(status_code=400, detail="Vui lòng nhập nội dung tối thiểu 10 ký tự để mô hình NLP phân tích.")
     nlp_res = classify_article(req.text, top_k=3)
+    explanation = None
+    if "phobert" not in nlp_res.get("mo_hinh", "").lower():
+        try:
+            explanation = explain_article(req.text, nhom=nlp_res["nhom_thu_doan"])
+        except Exception:
+            pass
     urls = extract_urls_from_text(req.text)
     scanned_urls = [_analyze_single_url(u) for u in urls]
     return {
@@ -168,6 +175,7 @@ def api_analyze_message(req: MessageRequest) -> dict:
                 for g, p in nlp_res["top_k"]
             ],
             "model_name": nlp_res.get("mo_hinh", "TF-IDF + Logistic Regression"),
+            "explanation": explanation,
         },
         "urls": scanned_urls,
     }
