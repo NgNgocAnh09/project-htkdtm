@@ -64,7 +64,8 @@ class NetworkSafetyTest(unittest.TestCase):
     def test_url_source_has_no_network_imports(self):
         banned_roots = {"requests", "socket", "http.client", "urllib.request"}
         for file_path in [
-            SRC_DIR / "web_app" / "app.py",
+            SRC_DIR / "web_app" / "core.py",
+            SRC_DIR / "web_app" / "server.py",
             SRC_DIR / "ml_url" / "predict.py",
             SRC_DIR / "ml_url" / "link_an.py",
             SRC_DIR / "ml_url" / "mo_xe.py",
