@@ -5,9 +5,12 @@ Baseline:
   (1) Luật từ khóa
   (2) TF-IDF (từ đã tách bằng PyVi, 1-2 gram) + Logistic Regression
   (3) TF-IDF + Linear SVM
+Mô hình cải tiến (dùng cho web app):
+  (4) TF-IDF + đặc trưng từ khóa theo nhóm (keyword_features.py) + Logistic Regression
 
 Đánh giá: 5-fold StratifiedGroupKFold. Các bài cùng một sự kiện (VD: VnExpress và Dân trí
 cùng đưa tin vụ Sen Tài Thu) được xếp chung một nhóm để không vừa nằm ở train vừa ở test.
+Thêm: lặp lại với 10 cách chia khác nhau, và tách theo thời gian (học bài cũ, kiểm tra 20% bài mới nhất).
 Chạy (đứng ở src/): python nlp/train_baseline.py
 """
 import json
@@ -23,9 +26,11 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report, f1_score
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.model_selection import StratifiedGroupKFold
-from sklearn.pipeline import make_pipeline
+from sklearn.pipeline import make_pipeline, make_union
+from sklearn.preprocessing import FunctionTransformer, MaxAbsScaler
 from sklearn.svm import LinearSVC
 
+from keyword_features import keyword_counts
 from manual_labels import GROUPS, LABELS_BY_ROW
 from text_utils import clean_text, extract_entities, tokenize
 
@@ -93,6 +98,44 @@ def tfidf_svm():
                          LinearSVC(C=1.0, class_weight="balanced"))
 
 
+def tfidf_kw_lr():
+    return make_pipeline(
+        make_union(TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True),
+                   make_pipeline(FunctionTransformer(keyword_counts), MaxAbsScaler())),
+        LogisticRegression(max_iter=3000, C=3, class_weight="balanced"))
+
+
+MODELS = (("TF-IDF + Logistic Regression", tfidf_lr), ("TF-IDF + Linear SVM", tfidf_svm),
+          ("TF-IDF + từ khóa + LR", tfidf_kw_lr))
+
+
+def robustness(df):
+    """Kiểm tra độ ổn định: 10 cách chia 5-fold khác nhau + tách theo thời gian."""
+    X, y, g = df["text_tok"], df["label"], df["event_group"]
+    day = pd.to_datetime(df["publish_date_ict"], utc=True)
+    cut = day.quantile(0.8)
+    te = day > cut
+    tr = ~te & ~g.isin(g[te])  # bài cùng sự kiện với tập kiểm tra không được dùng để học
+    rows = []
+    for name, mk in MODELS:
+        f1s = []
+        for seed in range(10):
+            p = np.empty(len(df), dtype=object)
+            for a, b in StratifiedGroupKFold(5, shuffle=True, random_state=seed).split(X, y, g):
+                p[b] = mk().fit(X.iloc[a], y.iloc[a]).predict(X.iloc[b])
+            f1s.append(f1_score(y, p, average="macro"))
+        p = mk().fit(X[tr], y[tr]).predict(X[te])
+        rows.append({"Mô hình": name, "Macro-F1 TB 10 cách chia": round(np.mean(f1s), 4),
+                     "Độ lệch chuẩn": round(np.std(f1s), 4),
+                     "Thấp nhất": round(min(f1s), 4), "Cao nhất": round(max(f1s), 4),
+                     "Macro-F1 bài mới nhất": round(f1_score(y[te], p, average="macro", labels=sorted(y[te].unique())), 4),
+                     "Accuracy bài mới nhất": round(np.mean(p == y[te].values), 4),
+                     "Số bài học": int(tr.sum()), "Số bài mới nhất": int(te.sum())})
+    res = pd.DataFrame(rows)
+    print("\n=== Độ ổn định ===\n" + res.to_string(index=False))
+    res.to_csv(os.path.join(REP, "do_on_dinh.csv"), index=False, encoding="utf-8-sig")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True); os.makedirs(REP, exist_ok=True); os.makedirs(MODEL_DIR, exist_ok=True)
     df = build_dataset()
@@ -109,7 +152,7 @@ def main():
 
     preds = {"Từ khóa (rule)": keyword_predict(df["text"])}
     preds["Từ khóa (rule)"] = np.array([GROUPS[c][0] for c in preds["Từ khóa (rule)"]])
-    for name, mk in (("TF-IDF + Logistic Regression", tfidf_lr), ("TF-IDF + Linear SVM", tfidf_svm)):
+    for name, mk in MODELS:
         p = np.empty(len(df), dtype=object)
         for k in range(5):
             tr, te = df.fold != k, df.fold == k
@@ -132,9 +175,11 @@ def main():
     pd.DataFrame({k: v for k, v in preds.items()} | {"article_id": df.article_id, "label": df.label}).to_csv(
         os.path.join(REP, "du_doan_cv_baseline.csv"), index=False, encoding="utf-8-sig")
 
-    # Lưu mô hình TF-IDF + LR huấn luyện trên toàn bộ dữ liệu (dùng làm mô hình dự phòng nhẹ)
-    final = tfidf_lr().fit(df["text_tok"], df["label"])
-    joblib.dump({"model": final, "labels": {v[0]: v[1] for v in GROUPS.values()}, "version": "1.0"},
+    robustness(df)
+
+    # Mô hình bàn giao (giữ tên file cũ để predict.py và web app dùng được ngay)
+    final = tfidf_kw_lr().fit(df["text_tok"], df["label"])
+    joblib.dump({"model": final, "labels": {v[0]: v[1] for v in GROUPS.values()}, "version": "2.0", "name": "TF-IDF + từ khóa + Logistic Regression"},
                 os.path.join(MODEL_DIR, "nlp_tfidf_lr.pkl"))
     json.dump({"n": len(df), "n_event_groups": int(df.event_group.nunique())},
               open(os.path.join(REP, "tom_tat_baseline.json"), "w"), ensure_ascii=False)

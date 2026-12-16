@@ -3,7 +3,6 @@
 
 **Đơn vị thực hiện:** Nhóm 09 - 65HTTT  
 **Người phụ trách Quản trị Dữ liệu & ETL:** Thành viên 1 - Ngọc Ánh  
-**Thời điểm cập nhật:** 2026-11-26 15:53:03  
 
 ---
 
