@@ -66,6 +66,7 @@ class NetworkSafetyTest(unittest.TestCase):
         for file_path in [
             SRC_DIR / "web_app" / "app.py",
             SRC_DIR / "ml_url" / "predict.py",
+            SRC_DIR / "ml_url" / "link_an.py",
             SRC_DIR / "ml_url" / "url_features.py",
         ]:
             tree = ast.parse(file_path.read_text(encoding="utf-8"), filename=str(file_path))
