@@ -149,6 +149,13 @@
             </div>
           </div>
 
+          <div id="res-hidden-links" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-3">
+            <h2 class="text-base font-bold text-slate-900">Link ẩn bên trong URL</h2>
+            <p id="res-hidden-warning" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-900">Tên miền bên ngoài quen thuộc, nhưng URL chứa link tới tên miền khác đáng ngờ.</p>
+            <div id="res-hidden-content" class="space-y-3"></div>
+          </div>
+          <div id="res-adjustments" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-2 text-sm text-slate-700"></div>
+
           <!-- Group 2: Bằng chứng kỹ thuật -->
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
             <h2 class="text-base font-bold text-slate-900">2. Bằng chứng kỹ thuật (Lexical Evidence &amp; Explainable AI)</h2>
@@ -162,6 +169,7 @@
                 <span class="text-[11px] text-slate-500">Tổng tỷ trọng các yếu tố kích hoạt = 100%</span>
               </div>
               <div id="res-xai-bars" class="space-y-2.5"></div>
+              <p id="res-hidden-xai-note" class="hidden text-xs text-slate-600">Biểu đồ giải thích áp dụng cho link bên ngoài; điểm cuối có thể được nâng theo link ẩn.</p>
             </div>
 
             <ul id="res-evidence-list" class="space-y-2 text-sm text-slate-700"></ul>
@@ -513,6 +521,14 @@
       const input = document.getElementById('url-input').value;
       const errEl = document.getElementById('url-error');
       const resEl = document.getElementById('url-result');
+      const hiddenWrap = document.getElementById('res-hidden-links');
+      const hiddenContent = document.getElementById('res-hidden-content');
+      const hiddenWarning = document.getElementById('res-hidden-warning');
+      const hiddenXaiNote = document.getElementById('res-hidden-xai-note');
+      const adjustments = document.getElementById('res-adjustments');
+      hiddenContent.replaceChildren();
+      adjustments.replaceChildren();
+      [hiddenWrap, hiddenWarning, hiddenXaiNote, adjustments].forEach(el => el.classList.add('hidden'));
       errEl.classList.add('hidden');
 
       try {
@@ -553,6 +569,39 @@
         document.getElementById('res-ml-model').textContent = `Mô hình: ${data.ml.model_name}`;
         document.getElementById('res-ml-score').textContent = data.ml.score_pct !== null ? `${data.ml.score_pct}%` : 'N/A';
         bar.style.width = `${Math.min(Math.max(data.ml.score_pct || 0, 0), 100)}%`;
+
+        const hiddenLinks = data.ml.hidden_links || [];
+        if (hiddenLinks.length) {
+          hiddenWrap.classList.remove('hidden');
+          hiddenXaiNote.classList.remove('hidden');
+          if (data.rule.status === 'ALLOW' && hiddenLinks.some(link => ['Cao', 'Cần kiểm tra'].includes(link.muc_do))) {
+            hiddenWarning.classList.remove('hidden');
+          }
+          hiddenLinks.forEach(link => {
+            const card = document.createElement('div');
+            card.className = 'rounded-xl bg-slate-50 border border-slate-200 p-3 text-sm space-y-1';
+            const url = document.createElement('div');
+            url.className = 'mono break-all text-slate-900';
+            url.textContent = link.url_hien_thi;
+            const level = document.createElement('div');
+            level.textContent = `Mức: ${link.muc_do} – Điểm nghi ngờ: ${(link.diem_nghi_ngo * 100).toFixed(1)}%`;
+            card.append(url, level);
+            (link.bang_chung || []).forEach(item => {
+              const evidence = document.createElement('div');
+              evidence.textContent = `• ${item}`;
+              card.appendChild(evidence);
+            });
+            hiddenContent.appendChild(card);
+          });
+        }
+        if ((data.ml.adjustments || []).length) {
+          adjustments.classList.remove('hidden');
+          data.ml.adjustments.forEach(item => {
+            const line = document.createElement('div');
+            line.textContent = item;
+            adjustments.appendChild(line);
+          });
+        }
 
         // Render Explainable AI horizontal bar chart
         const xaiBars = document.getElementById('res-xai-bars');

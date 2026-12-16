@@ -22,7 +22,7 @@ SRC_DIR = Path(__file__).resolve().parents[1]
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from ml_url.predict import check_url  # noqa: E402
+from ml_url.link_an import check_url_day_du as check_url  # noqa: E402
 from web_app.message_samples import load_collected_samples  # noqa: E402
 # pyrefly: ignore[missing-import]
 from nlp.manual_labels import GROUPS  # noqa: E402
@@ -121,7 +121,14 @@ def defang_text_url(value: str) -> str:
         defanged = "hxxp://" + raw[7:]
     else:
         defanged = raw
+    defanged = re.sub(r"https?://", lambda m: "hxxps://" if m.group(0).lower() == "https://" else "hxxp://", defanged, flags=re.IGNORECASE)
     return defanged.replace(".", "[.]")
+
+
+def defang_display_text(value: str) -> str:
+    """Che các địa chỉ có thể xuất hiện trong bằng chứng hoặc lý do điều chỉnh."""
+    value = re.sub(r"https?://", lambda m: "hxxps://" if m.group(0).lower() == "https://" else "hxxp://", str(value), flags=re.IGNORECASE)
+    return re.sub(r"(?<=[a-zA-Z0-9])\.(?=[a-zA-Z0-9])", "[.]", value)
 
 
 def build_lexical_evidence(value: str, ml_result: dict | None) -> list[str]:
@@ -216,11 +223,15 @@ def render_message_urls(st_module, text: str) -> None:
         try:
             result = check_url(url)
             st_module.info(
-                f"URL (đã che): `{result['url_hien_thi']}` | "
+                f"URL (đã che): `{defang_text_url(result['url_hien_thi'])}` | "
                 f"Luật: **{rule['label']}** | Mức ML: **{result['muc_do']}** ({result['diem_nghi_ngo']:.2%})"
             )
             if result["bang_chung"]:
-                st_module.caption("Bằng chứng: " + "; ".join(result["bang_chung"]))
+                st_module.caption("Bằng chứng: " + "; ".join(defang_display_text(x) for x in result["bang_chung"]))
+            if result.get("link_an"):
+                st_module.warning("URL chứa link ẩn tới tên miền khác; hãy kiểm tra trước khi truy cập.")
+            for adjustment in result.get("dieu_chinh", []):
+                st_module.caption(defang_display_text(adjustment))
         except Exception:
             st_module.warning("Không thể phân tích một URL; hãy kiểm tra định dạng và mô hình URL.")
 
@@ -639,13 +650,30 @@ def render_url_check(st_module) -> None:
                 f"{rule.get('blacklist_size', 0):,} miền Blacklist PhishTank TV1): {rule['reason']}"
             )
 
+            for adjustment in (ml_result or {}).get("dieu_chinh", []):
+                st_module.caption(defang_display_text(adjustment))
+
+        hidden_links = (ml_result or {}).get("link_an", [])
+        if hidden_links:
+            with st_module.container(border=True):
+                st_module.markdown("#### Link ẩn bên trong URL")
+                if rule.get("status") == "ALLOW" and any(link.get("muc_do") in {"Cao", "Cần kiểm tra"} for link in hidden_links):
+                    st_module.warning("Tên miền bên ngoài quen thuộc, nhưng URL chứa link tới tên miền khác đáng ngờ.")
+                for link in hidden_links:
+                    st_module.code(defang_text_url(link["url_hien_thi"]), language="text")
+                    st_module.write(f"Mức: {link['muc_do']} — Điểm nghi ngờ: {link['diem_nghi_ngo']:.1%}")
+                    for evidence in link.get("bang_chung", []):
+                        st_module.write("• " + defang_display_text(evidence))
+
         # Nhóm 2: Bằng chứng kỹ thuật (Lexical Evidence)
         with st_module.container(border=True):
             st_module.markdown("#### 2. Bằng chứng kỹ thuật (Lexical Evidence)")
+            if hidden_links:
+                st_module.caption("Biểu đồ giải thích áp dụng cho link bên ngoài; điểm cuối có thể được nâng theo link ẩn.")
             evidence = build_lexical_evidence(value, ml_result)
             if evidence:
                 for item in evidence:
-                    st_module.write("• " + item)
+                    st_module.write("• " + defang_display_text(item))
             else:
                 st_module.write("• Không phát hiện dấu hiệu lexical bất thường nổi bật trong chuỗi ký tự.")
 

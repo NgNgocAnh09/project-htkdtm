@@ -23,7 +23,7 @@ SRC_DIR = Path(__file__).resolve().parents[1]
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from ml_url.predict import check_url  # noqa: E402
+from ml_url.link_an import check_url_day_du as check_url  # noqa: E402
 from nlp.manual_labels import GROUPS  # noqa: E402
 from nlp.predict import classify_article  # noqa: E402
 from nlp.explain import explain_article  # noqa: E402
@@ -34,6 +34,7 @@ from web_app.app import (  # noqa: E402
     build_lexical_evidence,
     build_xai_contributions,
     defang_text_url,
+    defang_display_text,
     extract_urls_from_text,
     get_suspicion_summary,
     normalize_text_url,
@@ -73,7 +74,7 @@ def _analyze_single_url(raw_url: str) -> dict:
         ml_error = str(exc)
 
     summary_title, warning_label, severity = get_suspicion_summary(ml_score, rule)
-    evidence = build_lexical_evidence(raw_url, ml_result)
+    evidence = [defang_display_text(item) for item in build_lexical_evidence(raw_url, ml_result)]
     importance_rows = build_feature_importance_rows(ml_result, top_n=8)
     xai_contributions = build_xai_contributions(raw_url, ml_result, top_n=6)
 
@@ -89,6 +90,10 @@ def _analyze_single_url(raw_url: str) -> dict:
             "model_name": ml_result.get("mo_hinh", "Không có") if ml_result else "Không có",
             "advice": ml_result["khuyen_cao"] if ml_result else "",
             "features": ml_result["dac_trung"] if ml_result else {},
+            "hidden_links": [{**link, "url_hien_thi": defang_text_url(link["url_hien_thi"]),
+                              "bang_chung": [defang_display_text(item) for item in link.get("bang_chung", [])]}
+                             for link in ml_result.get("link_an", [])] if ml_result else [],
+            "adjustments": [defang_display_text(item) for item in ml_result.get("dieu_chinh", [])] if ml_result else [],
         },
         "summary": {
             "title": summary_title,
