@@ -38,8 +38,8 @@ python bi/test_bi_system.py
 
 ---
 
-## 4. Dựng môi trường Apache Superset bằng Docker (Theo Đề cương)
-Để khởi chạy hệ thống Apache Superset kết nối trực tiếp kho CSDL PostgreSQL:
+## 4. Dựng môi trường Apache Superset bằng Docker
+Đề cương hiện ghi Power BI; phần BI được triển khai bằng Apache Superset. Đây là khác biệt công nghệ so với đề cương, cần được nhóm xác nhận trước khi nộp. Cấu hình Docker Compose chuẩn bị Superset và PostgreSQL như sau:
 ```bash
 docker-compose -f bi/docker-compose-superset.yml up -d
 ```
@@ -82,7 +82,7 @@ components.html(html_content, height=1200, scrolling=True)
 | `bi/BI_DECISION_GUIDE.md` | Tài liệu hướng dẫn giải thích ý nghĩa các chỉ số và quy trình ra quyết định. |
 | `bi/dashboard_preview.html` | Ứng dụng Web Dashboard BI tương tác offline phục vụ nghiệm thu. |
 | `bi/dashboard_streamlit.py` | Module giao diện Streamlit bàn giao cho TV5 tích hợp vào Web App chính. |
-| `bi/docker-compose-superset.yml` | Cấu hình Docker Compose dựng Apache Superset và PostgreSQL theo đề cương. |
+| `bi/docker-compose-superset.yml` | Cấu hình Docker Compose dựng Superset và PostgreSQL cho phương án triển khai hiện tại. |
 | `bi/generate_bi_assets.py` | Script Python tự động tính toán số liệu và vẽ 5 biểu đồ đồ họa độ nét cao. |
 | `bi/build_word_report.py` | Script Python biên soạn và định dạng tự động báo cáo Word `.docx`. |
 | `bi/test_bi_system.py` | Bộ kiểm thử tự động kiểm tra tính toàn vẹn 6 tiêu chuẩn kỹ thuật của hệ thống. |

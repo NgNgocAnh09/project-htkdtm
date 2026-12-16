@@ -27,14 +27,14 @@ Tài liệu này được biên soạn nhằm hướng dẫn các bên liên qua
 | Tên chỉ số trên Dashboard | Trường CSDL / Công thức | Ý nghĩa nghiệp vụ | Ngưỡng cảnh báo / Lưu ý |
 | :--- | :--- | :--- | :--- |
 | **Tổng số bài cảnh báo ghi nhận** | `COUNT(article_id) WHERE is_duplicate = FALSE` | Tổng dung lượng tri thức cảnh báo sạch đã qua khử trùng lặp đưa vào phục vụ phân tích. | Hiện ghi nhận **247 bài độc nhất** (từ 250 bài thu thập thô). |
-| **Xu hướng cảnh báo theo tháng** | `GROUP BY month_year, publisher` | Thể hiện mức độ gia tăng truyền thông theo từng tháng (T9: 35 bài, T10: 68 bài, T11: 144 bài). | Tháng 11/2026 tăng đột biến do mở rộng thêm nguồn Dân Trí và VnExpress. |
+| **Xu hướng cảnh báo theo tháng** | `GROUP BY month_year, publisher` | Thể hiện mức độ gia tăng truyền thông theo từng tháng (T9: 34 bài, T10: 66 bài, T11: 147 bài). | Tháng 11/2026 tăng đột biến; số liệu phản ánh tập bài đã thu thập, không đại diện toàn bộ sự cố ngoài thực tế. |
 | **Tỷ trọng nguồn tin** | `COUNT(*) / SUM(*) * 100` | Mức độ đóng góp của từng tòa soạn: VietnamNet (81.0%), Dân Trí (11.7%), VnExpress (7.3%). | Cần duy trì tính đa dạng nguồn để tránh thiên lệch (bias) biên tập. |
 
 ### 2.2. Trang 2: Phân tích Chi tiết Kịch bản & Đối tượng Mạo danh
 
 | Tên chỉ số trên Dashboard | Trường CSDL / Công thức | Ý nghĩa nghiệp vụ | Quyết định hành động gợi ý |
 | :--- | :--- | :--- | :--- |
-| **Top nhóm thủ đoạn hàng đầu** | `COUNT(article_id) GROUP BY pred_nhom_thu_doan` | Xác định các hình thức chiếm tỷ trọng lớn: Đầu tư / huy động vốn (48 bài), BĐS / Nhà ở XH (18 bài), Bẫy tín dụng online (17 bài). | Tập trung nguồn lực xây dựng các bài viết cảnh báo chuyên sâu về bẫy đầu tư tài chính. |
+| **Top nhóm thủ đoạn hàng đầu** | `COUNT(article_id) GROUP BY pred_nhom_thu_doan` | Xác định các hình thức chiếm tỷ trọng lớn: Đầu tư / huy động vốn (46 bài), BĐS / Nhà ở XH (18 bài), Bẫy tín dụng online (17 bài). | Tập trung nguồn lực xây dựng các bài viết cảnh báo chuyên sâu về bẫy đầu tư tài chính. |
 | **Top tổ chức bị mạo danh** | `COUNT(article_id) GROUP BY pred_to_chuc_bi_gia_mao` | Điểm mặt các đơn vị bị lợi dụng uy tín: Công an / CQĐT (10 bài), Chủ đầu tư BĐS (4 bài), Bệnh viện / Bác sĩ (4 bài). | Chủ động liên hệ các đơn vị liên quan để phối hợp truyền thông cảnh báo đính chính. |
 | **Kênh liên lạc & Công nghệ mới** | `COUNT(article_id) GROUP BY pred_kenh_lien_lac` | Kênh tiếp cận: Mạng xã hội chung (29), Facebook (8), Sàn giao dịch ảo (6), AI / Deepfake (3), Telegram (3). | Cảnh báo người dùng về việc nhận diện video Deepfake mạo danh khuôn mặt và giọng nói người thân. |
 
@@ -50,8 +50,8 @@ Tài liệu này được biên soạn nhằm hướng dẫn các bên liên qua
 
 | Đặc trưng kỹ thuật | Giá trị trung bình URL Phishing | Giá trị trung bình URL Lành tính | Ý nghĩa phát hiện rủi ro |
 | :--- | :---: | :---: | :--- |
-| **Độ dài URL (`url_length`)** | **58.7 ký tự** | **28.4 ký tự** | URL lừa đảo dài gấp đôi URL thông thường do chèn chuỗi truy vấn và token giả mạo. |
-| **Độ hỗn loạn chuỗi (`entropy_host`)**| **3.24 điểm** | **2.68 điểm** | Tên miền phishing thường sử dụng thuật toán DGA hoặc chuỗi ngẫu nhiên, dẫn tới entropy cao. |
+| **Độ dài URL (`url_length`)** | **53.2 ký tự** | **41.2 ký tự** | Trong tập dữ liệu hiện có, URL phishing dài hơn trung bình; đây là dấu hiệu mô tả, không phải quy tắc kết luận độc lập. |
+| **Độ hỗn loạn chuỗi (`entropy_host`)**| **3.65 điểm** | **3.33 điểm** | Phishing có entropy trung bình cao hơn trong tập dữ liệu hiện có; không thể kết luận riêng dấu hiệu này xác định DGA. |
 | **Tỷ lệ ký tự đặc biệt** | **8.4%** | **4.1%** | URL phishing lạm dụng dấu chấm, gạch ngang, `@`, `%` để che giấu tên miền đích. |
 | **Sử dụng Subdomain (>2 cấp)** | **42.6%** | **11.2%** | Tên miền lừa đảo thường tạo subdomain giả thương hiệu uy tín (ví dụ: `vietcombank.xac-thuc-otp.com`). |
 
@@ -76,14 +76,17 @@ flowchart TD
 2. **Cảnh báo mạo danh đích danh:** Khi một tổ chức (như *Cơ quan Điều tra Bộ Công an* hoặc *Ngân hàng TMCP*) bị mạo danh vượt mốc 5 lượt ghi nhận/tháng, cần lập tức gửi khuyến cáo người dân chỉ tra cứu thông tin qua cổng thông tin chính thức có đuôi tên miền `.gov.vn` hoặc `.vn`.
 
 ### 3.2. Đối với Đội ngũ Kỹ thuật & Data Science
-1. **Kiểm soát rủi ro báo động nhầm (FPR):** Trên Trang 4, nếu tỷ lệ False Positive trên tập kiểm thử tên miền `.vn` vượt quá **2.0%**, mô hình phân loại URL phải được tạm dừng triển khai trên Web Demo để cân chỉnh lại ngưỡng ngưỡng quyết định (Threshold Tuning) nhằm bảo vệ trải nghiệm người dùng bình thường.
+1. **Kiểm soát rủi ro báo động nhầm (FPR):** Ngưỡng mục tiêu đề xuất là **2.0%**, nhưng hiện chưa có cột dự đoán `predicted_label` trong tập `url_vn_benign_eval.csv` và chưa có bảng `vn_benign_evaluation_logs` trong schema. Vì vậy FPR chưa được đo hoặc hiển thị; chỉ áp dụng quy tắc dừng/hiệu chỉnh sau khi có kết quả đánh giá thực tế.
+2. **FN và độ trễ ETL:** Chưa có kết quả dự đoán trên tập đánh giá phishing để tính FN; truy vấn freshness hiện mới là mẫu đo tại thời điểm chạy, chưa chứng minh ETL được cập nhật định kỳ hoặc luôn dưới 24 giờ.
 2. **Tái huấn luyện mô hình (Retraining Pipeline):** Khi tỷ lệ bài viết có độ tin cậy thấp (< 0.50) trên Trang 3 vượt quá 10%, đội NLP cần xuất danh sách các bài viết này để gán nhãn thủ công bổ sung và tái huấn luyện mô hình PhoBERT.
 
 ---
 
 ## 4. BẢNG ĐỐI SOÁT KIỂM TOÁN TÍNH TOÀN VẸN DỮ LIỆU (AUDIT RECONCILIATION)
 
-| Tiêu chí đối soát | Kết quả truy vấn SQL trong CSDL | Số liệu hiển thị trên Dashboard BI | Kết luận kiểm toán |
+Các số liệu dưới đây được kiểm tra trên các CSV đã bàn giao và bản Dashboard preview. Đây chưa phải kết quả chạy truy vấn trực tiếp trên PostgreSQL; cần chạy SQL trên CSDL đã nạp dữ liệu trước khi khẳng định đối soát CSDL.
+
+| Tiêu chí đối soát | Số liệu từ CSV nguồn | Số liệu hiển thị trên Dashboard BI | Kết luận kiểm toán |
 | :--- | :---: | :---: | :---: |
 | **Tổng số bài viết thu thập** | 250 bài | 250 bài | **KHỚP 100% (Passed)** |
 | **Số bài viết độc nhất (Sau SimHash)** | 247 bài | 247 bài | **KHỚP 100% (Passed)** |

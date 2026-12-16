@@ -108,7 +108,7 @@
         </div>
         <div class="kpi-card">
           <div class="kpi-title">Bài ghi nhận tháng 11/2026</div>
-          <div class="kpi-value">144</div>
+          <div class="kpi-value">147</div>
           <div class="kpi-sub">↑ Tăng mạnh do đợt cao điểm tuyên truyền</div>
         </div>
         <div class="kpi-card">
@@ -138,7 +138,7 @@
         <div class="kpi-card" style="border-left-color: #d95f02;">
           <div class="kpi-title">Thủ đoạn phổ biến nhất</div>
           <div class="kpi-value">Đầu tư ảo</div>
-          <div class="kpi-sub">48 bài ghi nhận (28.7% nhóm lừa đảo)</div>
+          <div class="kpi-sub">46 bài ghi nhận (28.7% nhóm lừa đảo)</div>
         </div>
         <div class="kpi-card" style="border-left-color: #d95f02;">
           <div class="kpi-title">Tổ chức bị mạo danh nhiều nhất</div>
@@ -208,13 +208,13 @@
         </div>
         <div class="kpi-card" style="border-left-color: #e53e3e;">
           <div class="kpi-title">Độ dài URL Phishing trung bình</div>
-          <div class="kpi-value">58.7 ký tự</div>
-          <div class="kpi-sub">Gấp đôi URL lành tính (28.4 ký tự)</div>
+          <div class="kpi-value">53.2 ký tự</div>
+          <div class="kpi-sub">URL lành tính trung bình 41.2 ký tự</div>
         </div>
         <div class="kpi-card" style="border-left-color: #e53e3e;">
           <div class="kpi-title">Entropy Host trung bình</div>
-          <div class="kpi-value">3.24 điểm</div>
-          <div class="kpi-sub">Dấu hiệu tên miền DGA ngẫu nhiên</div>
+          <div class="kpi-value">3.65 điểm</div>
+          <div class="kpi-sub">Entropy host trung bình benign: 3.33</div>
         </div>
       </div>
 
@@ -225,22 +225,30 @@
         </div>
         <img src="../reports/bi/chart5_url_phishing_lexical_analysis.png" alt="Phân tích đặc trưng URL" class="chart-img">
       </div>
+      <div class="chart-box">
+        <div class="chart-header">
+          <h3>Chỉ số đánh giá mô hình URL</h3>
+          <span class="chart-badge">Chưa đo</span>
+        </div>
+        <p>Chưa có nhãn dự đoán trong tập đánh giá .vn nên chưa thể báo cáo FPR/FN. Bảng này hiện mô tả đặc trưng của tập URL, không phải kết quả hiệu năng mô hình.</p>
+      </div>
     </div>
 
     <!-- TAB 5: ĐỐI SOÁT KIỂM TOÁN SỐ LIỆU -->
     <div id="tab5" class="tab-pane">
       <div class="chart-box">
         <div class="chart-header">
-          <h3>Bảng đối soát kiểm toán số liệu giữa CSDL và Dashboard BI</h3>
-          <span class="chart-badge" style="background:#c6f6d5; color:#22543d;">100% Khớp số liệu</span>
+          <h3>Kiểm tra số liệu CSV nguồn và Dashboard BI</h3>
+          <span class="chart-badge" style="background:#c6f6d5; color:#22543d;">CSV khớp</span>
         </div>
+        <p>Các số liệu dưới đây được đối chiếu với CSV bàn giao. Chưa chạy truy vấn trên PostgreSQL đã nạp dữ liệu nên chưa xác nhận đối soát CSDL.</p>
         <div class="table-container">
           <table>
             <thead>
               <tr>
                 <th>STT</th>
                 <th>Tiêu chí kiểm toán đối soát</th>
-                <th>Kết quả SQL CSDL</th>
+                <th>Số liệu từ CSV nguồn</th>
                 <th>Hiển thị trên Dashboard</th>
                 <th>Trạng thái kiểm tra</th>
               </tr>
@@ -316,7 +324,7 @@
 
       <div class="chart-box">
         <div class="chart-header">
-          <h3>Truy vấn SQL đối soát tự động mẫu</h3>
+          <h3>Ví dụ truy vấn SQL đối soát (cần chạy trên PostgreSQL)</h3>
         </div>
         <pre><code>-- Kiểm tra tính toàn vẹn của số lượng bài viết độc nhất
 SELECT 
