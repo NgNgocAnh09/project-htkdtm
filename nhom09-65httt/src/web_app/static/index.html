@@ -149,6 +149,18 @@
             </div>
           </div>
 
+          <section id="res-anatomy" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-3">
+            <h2 class="text-base font-bold text-slate-900">Đọc link này thế nào?</h2>
+            <div id="res-anatomy-url" class="font-mono text-sm break-all leading-7"></div>
+            <p class="text-sm"><strong>Tên miền thật:</strong> <span id="res-anatomy-domain" class="font-mono font-bold break-all"></span></p>
+            <p id="res-anatomy-conclusion" class="text-sm text-slate-700 break-words"></p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm border-collapse">
+                <thead><tr><th class="p-2">Thành phần</th><th class="p-2">Nội dung</th><th class="p-2">Giải thích</th></tr></thead>
+                <tbody id="res-anatomy-parts"></tbody>
+              </table>
+            </div>
+          </section>
           <div id="res-hidden-links" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-3">
             <h2 class="text-base font-bold text-slate-900">Link ẩn bên trong URL</h2>
             <p id="res-hidden-warning" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-900">Tên miền bên ngoài quen thuộc, nhưng URL chứa link tới tên miền khác đáng ngờ.</p>
@@ -526,6 +538,15 @@
       const hiddenWarning = document.getElementById('res-hidden-warning');
       const hiddenXaiNote = document.getElementById('res-hidden-xai-note');
       const adjustments = document.getElementById('res-adjustments');
+      const anatomyWrap = document.getElementById('res-anatomy');
+      const anatomyUrl = document.getElementById('res-anatomy-url');
+      const anatomyParts = document.getElementById('res-anatomy-parts');
+      anatomyUrl.replaceChildren();
+      anatomyParts.replaceChildren();
+      document.getElementById('res-anatomy-domain').textContent = '';
+      document.getElementById('res-anatomy-conclusion').textContent = '';
+      anatomyWrap.classList.add('hidden');
+      resEl.classList.add('hidden');
       hiddenContent.replaceChildren();
       adjustments.replaceChildren();
       [hiddenWrap, hiddenWarning, hiddenXaiNote, adjustments].forEach(el => el.classList.add('hidden'));
@@ -570,6 +591,34 @@
         document.getElementById('res-ml-score').textContent = data.ml.score_pct !== null ? `${data.ml.score_pct}%` : 'N/A';
         bar.style.width = `${Math.min(Math.max(data.ml.score_pct || 0, 0), 100)}%`;
 
+        if (data.anatomy && Array.isArray(data.anatomy.phan)) {
+          const colors = {
+            giao_thuc: '#475569', tai_khoan: '#be123c', ten_mien_phu: '#7c3aed',
+            ten_mien_that: '#075985', cong: '#9a3412', duong_dan: '#166534',
+            tham_so: '#a16207', neo: '#9d174d',
+          };
+          for (const part of data.anatomy.phan) {
+            const span = document.createElement('span');
+            span.textContent = `${part.dang_chu_y ? '⚠️' : ''}${part.chu}`;
+            span.style.color = part.dang_chu_y ? '#be123c' : (colors[part.loai] || '#334155');
+            if (part.loai === 'ten_mien_that') {
+              span.style.fontWeight = '800';
+              span.style.backgroundColor = '#e0f2fe';
+            }
+            anatomyUrl.appendChild(span);
+            const row = document.createElement('tr');
+            for (const value of [part.ten, part.chu, part.giai_thich]) {
+              const cell = document.createElement('td');
+              cell.className = 'p-2 border-t border-slate-200 align-top break-all';
+              cell.textContent = value;
+              row.appendChild(cell);
+            }
+            anatomyParts.appendChild(row);
+          }
+          document.getElementById('res-anatomy-domain').textContent = data.anatomy.ten_mien_that;
+          document.getElementById('res-anatomy-conclusion').textContent = data.anatomy.ket_luan;
+          anatomyWrap.classList.remove('hidden');
+        }
         const hiddenLinks = data.ml.hidden_links || [];
         if (hiddenLinks.length) {
           hiddenWrap.classList.remove('hidden');

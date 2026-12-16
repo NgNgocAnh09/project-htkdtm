@@ -24,6 +24,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from ml_url.link_an import check_url_day_du as check_url  # noqa: E402
+from ml_url.mo_xe import mo_xe_url  # noqa: E402
 from nlp.manual_labels import GROUPS  # noqa: E402
 from nlp.predict import classify_article  # noqa: E402
 from nlp.explain import explain_article  # noqa: E402
@@ -73,6 +74,11 @@ def _analyze_single_url(raw_url: str) -> dict:
     except Exception as exc:
         ml_error = str(exc)
 
+    try:
+        anatomy = mo_xe_url(raw_url)
+    except Exception:
+        anatomy = None
+
     summary_title, warning_label, severity = get_suspicion_summary(ml_score, rule)
     evidence = [defang_display_text(item) for item in build_lexical_evidence(raw_url, ml_result)]
     importance_rows = build_feature_importance_rows(ml_result, top_n=8)
@@ -80,6 +86,7 @@ def _analyze_single_url(raw_url: str) -> dict:
 
     return {
         "url_defanged": defanged,
+        "anatomy": anatomy,
         "rule": rule,
         "ml": {
             "available": ml_result is not None,

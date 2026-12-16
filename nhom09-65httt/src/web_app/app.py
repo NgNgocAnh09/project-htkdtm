@@ -12,6 +12,7 @@ import csv
 import re
 import sys
 from functools import lru_cache
+from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -23,6 +24,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from ml_url.link_an import check_url_day_du as check_url  # noqa: E402
+from ml_url.mo_xe import mo_xe_url  # noqa: E402
 from web_app.message_samples import load_collected_samples  # noqa: E402
 # pyrefly: ignore[missing-import]
 from nlp.manual_labels import GROUPS  # noqa: E402
@@ -652,6 +654,37 @@ def render_url_check(st_module) -> None:
 
             for adjustment in (ml_result or {}).get("dieu_chinh", []):
                 st_module.caption(defang_display_text(adjustment))
+
+        try:
+            anatomy = mo_xe_url(value)
+        except Exception:
+            anatomy = None
+        if anatomy:
+            with st_module.container(border=True):
+                st_module.markdown("#### Đọc link này thế nào?")
+                colors = {
+                    "giao_thuc": "#475569", "tai_khoan": "#be123c",
+                    "ten_mien_phu": "#7c3aed", "ten_mien_that": "#075985",
+                    "cong": "#9a3412", "duong_dan": "#166534",
+                    "tham_so": "#a16207", "neo": "#9d174d",
+                }
+                spans = []
+                for part in anatomy["phan"]:
+                    color = "#be123c" if part["dang_chu_y"] else colors.get(part["loai"], "#334155")
+                    emphasis = "font-weight:800;background:#e0f2fe;" if part["loai"] == "ten_mien_that" else ""
+                    warning = "⚠️" if part["dang_chu_y"] else ""
+                    spans.append(f'<span style="color:{color};{emphasis}">{warning}{escape(str(part["chu"]))}</span>')
+                st_module.markdown(
+                    '<div style="overflow-wrap:anywhere;word-break:break-all;font-family:monospace;font-size:1.05rem">'
+                    + "".join(spans) + "</div>", unsafe_allow_html=True,
+                )
+                st_module.caption("Tên miền thật")
+                st_module.code(anatomy["ten_mien_that"], language="text")
+                st_module.text(anatomy["ket_luan"])
+                st_module.dataframe(pd.DataFrame([
+                    {"Thành phần": part["ten"], "Nội dung": part["chu"], "Giải thích": part["giai_thich"]}
+                    for part in anatomy["phan"]
+                ]), hide_index=True, use_container_width=True)
 
         hidden_links = (ml_result or {}).get("link_an", [])
         if hidden_links:
