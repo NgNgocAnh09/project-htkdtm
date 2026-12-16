@@ -17,6 +17,40 @@ python ml_url/train.py
 python ml_url/predict.py "hxxp://vietcombank-xacminh[.]top/login"
 ```
 
+## Phát hiện tên miền giả mạo ký tự gần giống (`lookalike.py`)
+Bắt các kiểu giả mạo mà mô hình lexical hay bỏ sót vì URL trông "sạch":
+`vietc0mbank` (số thay chữ), `vletcombank` (lệch 1 ký tự), `vietcombank.top`
+(đúng tên, sai đuôi), tên miền punycode `xn--`. Khi phát hiện, `check_url` thêm
+bằng chứng và nâng điểm tối thiểu (50% nếu lệch ký tự, 75% nếu thay số/punycode/sai đuôi).
+```bash
+python ml_url/lookalike.py "hxxps://vletcombank[.]com/" "m0m0[.]vn"
+```
+Đo trên 799 URL lành tính tiếng Việt: chỉ 1 URL bị gắn cờ (vietel.com.vn).
+
+## Giải thích vì sao điểm cao/thấp (`giai_thich.py`)
+Dùng `pred_contrib` có sẵn của LightGBM (TreeSHAP) để chỉ ra 5 đặc trưng ảnh hưởng
+mạnh nhất tới điểm của từng URL, kèm hướng (tăng/giảm nghi ngờ) và tỷ trọng ảnh hưởng.
+Kết quả nằm trong `check_url(url)["giai_thich"]`.
+```bash
+python ml_url/giai_thich.py "hxxp://vietcombank-xacminh-taikhoan[.]top/login[.]php"
+#  ▲ Đuôi tên miền giá rẻ (.top, .xyz...) = 1 → tăng nghi ngờ (15.2% ảnh hưởng)
+#  ▲ Số dấu gạch ngang trong tên miền = 2 → tăng nghi ngờ (14.8% ảnh hưởng) ...
+```
+
+## Danh sách trắng tên miền chính thức (`whitelist.py`)
+URL thuộc tên miền chính thức (ngân hàng, ví điện tử, nhà mạng, sàn TMĐT lớn, đuôi
+`.gov.vn`) được hạ điểm xuống tối đa 20% để giảm báo nhầm. Không áp dụng khi URL có `@`,
+địa chỉ IP, cổng riêng hoặc nằm trên hosting miễn phí.
+
+| Đo trên 799 URL lành tính tiếng Việt | Trước | Sau |
+|---|---|---|
+| Bị xếp "Cần kiểm tra" hoặc "Cao" | 21 (2,6%) | 14 (1,8%) |
+| Điểm ≥ 0,5 | 8 | 4 |
+
+Kiểm tra an toàn: 0/6.000 URL phishing trong `url_labeled.csv` bị danh sách trắng bỏ qua.
+Lưu ý: một vài tên miền trong danh sách (viettelpost, zalopay.com.vn...) được bổ sung sau
+khi xem các URL bị báo nhầm trong chính tập 799 URL này, nên con số "Sau" là lạc quan.
+
 ## Kiểm tra hàng loạt nhiều URL
 ```bash
 # File .txt mỗi dòng 1 URL (xem mẫu ml_url/vi_du/danh_sach_url_mau.txt)

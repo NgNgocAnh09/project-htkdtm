@@ -32,6 +32,16 @@ cao nhất khi đánh giá 5-fold, chạy nhẹ, không cần GPU. Muốn dùng 
 `NLP_MODEL=phobert` (cần torch, transformers và thư mục `models/phobert_scam_cls/`,
 khoảng 270 MB; tạo lại bằng notebook `nlp/PhoBERT_Colab.ipynb`).
 
+## Giải thích kết quả
+```python
+from explain import explain_article
+gt = explain_article("Giả danh công an gọi điện yêu cầu chuyển tiền ...")
+# gt["ung_ho"], gt["phan_doi"]: các từ đẩy điểm của nhóm lên / kéo xuống, kèm mức đóng góp
+```
+Chạy thử: `python nlp/explain.py "nội dung"`. Đóng góp được tính trực tiếp từ hệ số của mô hình tuyến tính,
+cho biết mô hình dựa vào từ nào, không phải bằng chứng nội dung là lừa đảo. Không dùng cho PhoBERT.
+Chưa hiển thị trên web app.
+
 ## Tệp chính
 | Tệp | Nội dung |
 |---|---|
@@ -44,6 +54,7 @@ khoảng 270 MB; tạo lại bằng notebook `nlp/PhoBERT_Colab.ipynb`).
 | `nlp/PhoBERT_Colab.ipynb` | Chạy `train_phobert.py` trên Google Colab (tải lên `phobert_colab_input.zip`) |
 | `nlp/evaluate.py` | Đánh giá tổng hợp, biểu đồ |
 | `nlp/predict.py` | Hàm suy luận |
+| `nlp/explain.py` | Giải thích từ nào ảnh hưởng tới nhóm được chọn (kiểm thử: `nlp/test_explain.py`) |
 | `data/nlp/articles_labeled.csv` | 247 bài đã gán nhãn |
 | `reports/nlp/` | Kết quả, biểu đồ, danh sách lỗi |
 
