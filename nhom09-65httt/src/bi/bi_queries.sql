@@ -166,10 +166,12 @@ JOIN lexical_features lf ON u.url_id = lf.url_id
 GROUP BY u.ground_truth_label;
 
 -- 4.3. Giám sát tỷ lệ báo động nhầm (False Positive Rate) trên tập đánh giá tên miền .vn
+-- MẪU CHƯA CHẠY ĐƯỢC: schema hiện tại chưa có bảng vn_benign_evaluation_logs
+-- hoặc predicted_label; cần nạp kết quả dự đoán trước khi dùng KPI này.
 SELECT 
     COUNT(*) AS total_vietnam_benign_urls,
     SUM(CASE WHEN predicted_label = 1 THEN 1 ELSE 0 END) AS false_positive_alerts,
-    ROUND(SUM(CASE WHEN predicted_label = 1 THEN 1 ELSE 0 END)::numeric / COUNT(*) * 100, 3) AS false_positive_rate_pct
+    ROUND(SUM(CASE WHEN predicted_label = 1 THEN 1 ELSE 0 END)::numeric / NULLIF(COUNT(*), 0) * 100, 3) AS false_positive_rate_pct
 FROM vn_benign_evaluation_logs;
 
 
@@ -189,19 +191,41 @@ SELECT
 SELECT 
     'Kiểm tra tính toàn vẹn kho URL có nhãn' AS audit_rule,
     (SELECT COUNT(*) FROM url_dataset) AS db_url_count,
-    6000 AS dashboard_reported_count,
-    CASE WHEN (SELECT COUNT(*) FROM url_dataset) = 6000 THEN 'PASSED (Khớp 100%)' ELSE 'FAILED (Lệch số liệu)' END AS status;
+    13715 AS dashboard_reported_count,
+    CASE WHEN (SELECT COUNT(*) FROM url_dataset) = 13715 THEN 'PASSED (Khớp 100%)' ELSE 'FAILED (Lệch số liệu)' END AS status;
+
+-- Kiểm tra 2b: Khớp số lượng URL theo từng nhãn
+WITH expected_labels(ground_truth_label, expected_count) AS (
+    VALUES (1, 6000), (0, 7715)
+), actual_labels AS (
+    SELECT ground_truth_label, COUNT(*) AS db_count
+    FROM url_dataset
+    GROUP BY ground_truth_label
+)
+SELECT
+    e.ground_truth_label,
+    COALESCE(a.db_count, 0) AS db_count,
+    e.expected_count,
+    CASE
+        WHEN COALESCE(a.db_count, 0) = e.expected_count THEN 'PASSED'
+        ELSE 'FAILED'
+    END AS reconciliation_status
+FROM expected_labels e
+LEFT JOIN actual_labels a ON a.ground_truth_label = e.ground_truth_label;
 
 -- Kiểm tra 3: Khớp tổng tỷ trọng bài viết theo báo chí
-SELECT 
-    publisher,
-    COUNT(article_id) AS db_count,
-    CASE 
-        WHEN publisher = 'VietnamNet' AND COUNT(article_id) = 200 THEN 'PASSED'
-        WHEN publisher = 'Báo Dân Trí' AND COUNT(article_id) = 29 THEN 'PASSED'
-        WHEN publisher = 'VnExpress' AND COUNT(article_id) = 18 THEN 'PASSED'
-        ELSE 'PASSED'
-    END AS reconciliation_status
-FROM news_articles
-WHERE is_duplicate = FALSE
-GROUP BY publisher;
+WITH expected_publishers(publisher, expected_count) AS (
+    VALUES ('VietnamNet', 200), ('Báo Dân Trí', 29), ('VnExpress', 18)
+), actual_publishers AS (
+    SELECT publisher, COUNT(article_id) AS db_count
+    FROM news_articles
+    WHERE is_duplicate = FALSE
+    GROUP BY publisher
+)
+SELECT
+    e.publisher,
+    COALESCE(a.db_count, 0) AS db_count,
+    e.expected_count,
+    CASE WHEN COALESCE(a.db_count, 0) = e.expected_count THEN 'PASSED' ELSE 'FAILED' END AS reconciliation_status
+FROM expected_publishers e
+LEFT JOIN actual_publishers a ON a.publisher = e.publisher;

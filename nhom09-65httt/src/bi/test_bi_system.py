@@ -100,7 +100,8 @@ def run_tests():
     sql_path = os.path.join(NHOM_DIR, 'src', 'bi', 'bi_queries.sql')
     
     with open(sql_path, 'r', encoding='utf-8') as f:
-        sql_lines = f.readlines()
+        sql_text = f.read()
+    sql_lines = sql_text.splitlines()
         
     alias_violations = []
     has_correct_alias = False
@@ -112,9 +113,13 @@ def run_tests():
             if 'alert_articles_recorded' in line_clean:
                 has_correct_alias = True
             
-    if not alias_violations and has_correct_alias:
+    has_correct_url_total = '13715 AS dashboard_reported_count' in sql_text
+    has_label_counts = 'VALUES (1, 6000), (0, 7715)' in sql_text
+    has_failing_reconciliation = "ELSE 'FAILED'" in sql_text and "ELSE 'PASSED'" not in sql_text
+
+    if not alias_violations and has_correct_alias and has_correct_url_total and has_label_counts and has_failing_reconciliation:
         print("  -> PASSED: 100% nhãn truy vấn và hiển thị sử dụng đúng danh từ 'alert_articles_recorded'.")
-        print("  -> Không có alias vi phạm an toàn truyền thông trong các câu lệnh SQL.")
+        print("  -> Đối soát URL dùng đúng tổng/nhãn và không có nhánh mặc định luôn PASSED.")
         passed_count += 1
     else:
         print(f"  -> FAILED: Phát hiện alias vi phạm an toàn: {alias_violations}")

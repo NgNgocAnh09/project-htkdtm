@@ -123,22 +123,22 @@ def create_styled_table(headers, data, caption=""):
 add_h1('1. Mục tiêu phần việc và Phạm vi trách nhiệm')
 add_p('Trong đề tài "Hệ thống phân tích xu hướng lừa đảo trực tuyến và cảnh báo URL có dấu hiệu phishing" của Nhóm 09 (lớp 65HTTT), Thành viên 4 (Lê Duy Khánh) đảm nhiệm vai trò BI & Visualization Developer. Vị trí này nằm ở giai đoạn tổng hợp phân tích trong quy trình xử lý dữ liệu của nhóm, chịu trách nhiệm tiếp nhận nguồn dữ liệu bài viết sạch từ Thành viên 1 (Data Engineer - Ngọc Ánh), kết quả phân loại kịch bản lừa đảo từ mô hình NLP PhoBERT của Thành viên 2 (AI Specialist - Minh Phú), và bộ đặc trưng trích xuất từ 13.715 URL Phishing của Thành viên 3 (ML Engineer - Quang Thịnh). Từ đó, Thành viên 4 thiết kế, xây dựng và đóng gói hệ thống Dashboard phân tích trực quan hóa kinh doanh thông minh (BI) trên nền tảng Apache Superset.')
 
-add_p('Các tiêu chí nghiệm thu kỹ thuật (KPIs) bắt buộc theo Mục 9 của đề cương bài tập lớn:')
-add_p('• Xây dựng hoàn chỉnh hệ thống Dashboard gồm tối thiểu 3–4 trang phân tích chuyên sâu, phản ánh đa chiều từ xu hướng vĩ mô đến giám sát kỹ thuật.')
-add_p('• Kết nối dữ liệu trực tiếp từ CSDL PostgreSQL (thông qua 3 Views nghiệp vụ do Thành viên 1 thiết lập) và tầng Semantic Dataset của Superset.')
-add_p('• TUÂN THỦ 100% QUY CHUẨN AN TOÀN TRUYỀN THÔNG: Tất cả các biểu đồ, tiêu đề và nhãn hiển thị bắt buộc ghi đúng là "Số lượng bài cảnh báo ghi nhận" (alert_articles_recorded). Tuyệt đối không dùng các thuật ngữ gây nhầm lẫn như "Tổng số vụ án", "Tổng số nạn nhân".')
-add_p('• Viết bộ truy vấn SQL đối soát và kiểm toán số liệu (Data Reconciliation), đảm bảo 100% số liệu hiển thị trên Dashboard khớp chính xác với CSDL.')
-add_p('• Biên soạn tài liệu Hướng dẫn ra quyết định dựa trên BI (BI Decision Guide) và xuất trọn bộ file cấu hình Dashboard phục vụ tái lập.')
+add_p('Đối chiếu với tiêu chí nghiệm thu trong đề cương:')
+add_p('• Dashboard: Đề cương yêu cầu tối thiểu 3–4 trang phân tích; phần BI hiện có 4 trang/phần phân tích trong preview.')
+add_p('• Công nghệ: Đề cương nêu Microsoft Power BI, trong khi phần hiện thực này dùng Apache Superset cùng preview HTML/Streamlit. Đây là khác biệt cần nhóm xác nhận với giảng viên; Superset không phải yêu cầu gốc trong đề cương.')
+add_p('• Kết nối và đối soát: SQL và cấu hình Superset có phần chuẩn bị truy vấn/kết nối PostgreSQL, nhưng số liệu trong báo cáo hiện được kiểm tra từ CSV. Chưa ghi nhận bằng chứng chạy đối soát trên PostgreSQL đã nạp dữ liệu.')
+add_p('• An toàn truyền thông: Nhãn biểu đồ dùng đơn vị ghi nhận và không suy diễn thành tổng số vụ việc/nạn nhân thực tế.')
+add_p('• Bàn giao: Có preview, tài liệu BI, mã truy vấn và metadata Superset; metadata này không thay thế file Power BI theo công nghệ ghi trong đề cương.')
 
 # ====================================================================
 # 2. KIẾN TRÚC VÀ KẾT NỐI HỆ THỐNG BI
 # ====================================================================
 add_h1('2. Kiến trúc và Kết nối Hệ thống BI')
 add_h2('2.1. Môi trường triển khai Apache Superset')
-add_p('Hệ thống Business Intelligence được triển khai dựa trên Apache Superset – nền tảng khám phá và trực quan hóa dữ liệu mã nguồn mở cấp doanh nghiệp của Apache Software Foundation. Superset được cấu hình kết nối trực tiếp tới kho CSDL PostgreSQL của dự án thông qua SQLAlchemy URI: postgresql://postgres:***@localhost:5432/htkdtm_scam_db.')
+add_p('Phần BI hiện thực dùng Apache Superset, khác với Power BI được nêu trong đề cương. Tệp cấu hình có chuỗi kết nối dự kiến đến PostgreSQL: postgresql://postgres:***@localhost:5432/htkdtm_scam_db. Chưa ghi nhận kết quả truy vấn trên PostgreSQL đã nạp dữ liệu.')
 
 add_h2('2.2. Tầng ngữ nghĩa và Từ điển chỉ số (Semantic Layer & Metrics Catalog)')
-add_p('Để tối ưu hiệu năng truy vấn và đảm bảo tính nhất quán của số liệu, Thành viên 4 kết hợp sử dụng các Views nghiệp vụ do Thành viên 1 thiết lập và định nghĩa các chỉ số đo lường chuẩn hóa:')
+add_p('Phần SQL định nghĩa truy vấn phân tích và danh mục chỉ số. Việc kết nối/đối soát trực tiếp trên PostgreSQL chưa được xác nhận trong kết quả chạy hiện có:')
 
 kpi_headers = ['Tên chỉ số (Metric)', 'Biểu thức SQL / Aggregation', 'Chiều phân tích (Dimensions)', 'Mục đích hỗ trợ ra quyết định']
 kpi_data = [
@@ -253,19 +253,20 @@ add_p('Thành viên 4 tuân thủ nghiêm ngặt 4 nguyên tắc đạo đức v
 add_p('1. Nguyên tắc diễn giải đúng đắn: 100% nhãn biểu đồ ghi đúng "Số lượng bài cảnh báo ghi nhận" (alert_articles_recorded). Tuyệt đối không quy kết số liệu thành tổng số vụ án thực tế phát sinh.')
 add_p('2. Nguyên tắc vô hiệu hóa URL: Mọi chuỗi URL hiển thị trên dashboard đều ở dạng defanged (hxxp, [.]), không gắn hyperlink có thể click.')
 add_p('3. Nguyên tắc bảo vệ danh tính: Che mờ tên cá nhân nạn nhân và thông tin nhạy cảm (PII Redaction).')
-add_p('4. Nguyên tắc đối soát toàn vẹn: Đảm bảo số liệu trên Dashboard khớp 100% với truy vấn trực tiếp từ kho CSDL PostgreSQL.')
+add_p('4. Nguyên tắc đối soát toàn vẹn: Số liệu trong báo cáo được kiểm tra trên CSV bàn giao; chưa xác nhận khớp với PostgreSQL vì chưa có kết quả chạy truy vấn trên CSDL đã nạp dữ liệu.')
 
-audit_headers = ['Chỉ số đối soát kiểm toán', 'Truy vấn SQL CSDL', 'Hiển thị Dashboard', 'Kết luận']
+add_p('Các số liệu dưới đây được kiểm tra trên CSV đã bàn giao và bản Dashboard preview; đây chưa phải kết quả thực thi truy vấn trên PostgreSQL.')
+audit_headers = ['Chỉ số đối soát kiểm toán', 'Số liệu từ CSV nguồn', 'Hiển thị Dashboard', 'Kết luận']
 audit_records = [
-    ('Tổng số bài viết cào thô', '250 bài', '250 bài', 'PASSED (100%)'),
-    ('Số bài viết độc nhất (Sau lọc SimHash)', '247 bài', '247 bài', 'PASSED (100%)'),
-    ('Số bài trùng lặp bị gắn cờ', '3 bài (1.2%)', '3 bài (1.2%)', 'PASSED (100%)'),
-    ('Số bài báo VietnamNet', '200 bài', '200 bài', 'PASSED (100%)'),
-    ('Số bài báo Dân Trí', '29 bài', '29 bài', 'PASSED (100%)'),
-    ('Số bài báo VnExpress', '18 bài', '18 bài', 'PASSED (100%)'),
-    ('Tổng số URL tập huấn luyện ML', '13.715 URL', '13.715 URL', 'PASSED (100%)'),
-    ('Số URL Phishing có nhãn', '6.000 URL', '6.000 URL', 'PASSED (100%)'),
-    ('Số URL Lành tính đối chứng', '7.715 URL', '7.715 URL', 'PASSED (100%)')
+    ('Tổng số bài viết cào thô', '250 bài', '250 bài', 'PASSED (CSV)'),
+    ('Số bài viết độc nhất (Sau lọc SimHash)', '247 bài', '247 bài', 'PASSED (CSV)'),
+    ('Số bài trùng lặp bị gắn cờ', '3 bài (1.2%)', '3 bài (1.2%)', 'PASSED (CSV)'),
+    ('Số bài báo VietnamNet', '200 bài', '200 bài', 'PASSED (CSV)'),
+    ('Số bài báo Dân Trí', '29 bài', '29 bài', 'PASSED (CSV)'),
+    ('Số bài báo VnExpress', '18 bài', '18 bài', 'PASSED (CSV)'),
+    ('Tổng số URL tập huấn luyện ML', '13.715 URL', '13.715 URL', 'PASSED (CSV)'),
+    ('Số URL Phishing có nhãn', '6.000 URL', '6.000 URL', 'PASSED (CSV)'),
+    ('Số URL Lành tính đối chứng', '7.715 URL', '7.715 URL', 'PASSED (CSV)')
 ]
 create_styled_table(audit_headers, audit_records, 'Bảng 5. Kết quả đối soát số liệu thực nghiệm giữa CSDL và Hệ thống Dashboard BI')
 
@@ -276,7 +277,7 @@ add_h1('5. Hướng dẫn Ra Quyết định Nghiệp vụ (BI Decision Guide)')
 add_p('Hệ thống Dashboard cung cấp cơ sở dữ liệu định lượng giúp chuyển hóa thông tin thành hành động cụ thể:')
 add_p('1. Đối với Công tác Tuyên truyền Phòng ngừa: Khi nhóm thủ đoạn "Đầu tư tài chính / Huy động vốn ảo" duy trì vị trí dẫn đầu (chiếm 28.7% các kịch bản lừa đảo), nhóm truyền thông an toàn thông tin cần ưu tiên phát hành các phóng sự cảnh báo về sàn giao dịch nhị phân, tiền ảo và chứng khoán quốc tế. Đặc biệt khi phát hiện kịch bản "Bất động sản / Nhà ở xã hội" tăng vọt +366.7% trong tháng 11, cần kích hoạt cảnh báo chuyên đề ngay.')
 add_p('2. Đối với Tổ chức bị Mạo danh: Việc cơ quan Công an và các cơ quan nhà nước bị mạo danh với tần suất cao nhất (10 lượt bài) đòi hỏi đẩy mạnh khuyến cáo người dân: Cơ quan điều tra không làm việc, không yêu cầu chuyển tiền qua mạng xã hội hay điện thoại.')
-add_p('3. Đối với Quản trị Mô hình & Kỹ thuật: Tỷ lệ False Positive Rate (FPR) trên tập tên miền Việt Nam (.vn) cần được theo dõi chặt chẽ trên Trang 4. Khi chỉ số này vượt quá 2%, cần kích hoạt chu trình tinh chỉnh ngưỡng phát hiện (Threshold Calibration).')
+add_p('3. Đối với Quản trị Mô hình & Kỹ thuật: Ngưỡng FPR 2% là mục tiêu đề xuất, chưa phải kết quả đo. Tập url_vn_benign_eval.csv chưa có predicted_label, nên hiện chưa thể báo cáo FPR/FN; độ trễ ETL cũng chưa có kết quả chạy định kỳ để xác nhận dưới 24 giờ. Bổ sung kết quả suy luận và lịch sử chạy ETL trước khi dùng các KPI này.')
 
 # ====================================================================
 # 6. PHÂN TÍCH ĐIỂM MÙ DỮ LIỆU VÀ GIỚI HẠN

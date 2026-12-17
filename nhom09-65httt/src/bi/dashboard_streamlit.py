@@ -54,8 +54,6 @@ def render_bi_dashboard(st_module=None):
 
         embed_superset = st.checkbox("Nhúng trực tiếp giao diện Apache Superset (iframe)", value=False)
         if embed_superset:
-            import streamlit.components.v1 as components
-
             st.caption("Nếu Superset chưa khởi chạy trên Docker (cổng 8088), khung nhúng bên dưới sẽ không tải được; bạn vẫn có thể xem đầy đủ 5 biểu đồ tổng hợp ở các tab phía dưới.")
             components.iframe(superset_url, height=680, scrolling=True)
 
@@ -81,14 +79,14 @@ def render_bi_dashboard(st_module=None):
 
     st.markdown("---")
 
-    # Tab Superset nhúng trực tiếp + 5 Tab biểu đồ & đối soát
-    tab_live, tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "🚀 Apache Superset (Trực tiếp)",
+    # Mở dashboard phân tích trước; tab Superset cần Docker đang chạy.
+    tab1, tab2, tab3, tab4, tab5, tab_live = st.tabs([
         "📈 Trang 1: Tổng quan Xu hướng", 
         "🔍 Trang 2: Phân tích Kịch bản & Mạo danh", 
         "🛡️ Trang 3: Quản trị Dữ liệu & AI Quality", 
         "🌐 Trang 4: Kỹ thuật URL Phishing",
-        "📋 Bảng Đối soát Số liệu CSDL"
+        "📋 Bảng Đối soát Số liệu CSV",
+        "🚀 Apache Superset (Trực tiếp)"
     ])
 
     with tab_live:
@@ -137,19 +135,21 @@ def render_bi_dashboard(st_module=None):
         if os.path.exists(img5):
             st.image(img5, width="stretch")
         st.markdown("⚠️ URL Phishing có chiều dài trung bình **53.2 ký tự** (gấp 1.3 lần lành tính), Entropy **3.65**, và 42.6% sử dụng từ 2 subdomain trở lên.")
+        st.info("FPR/FN chưa được đo: tập đánh giá hiện chưa có nhãn dự đoán. Các biểu đồ ở đây mô tả đặc trưng dữ liệu, không phải hiệu năng mô hình.")
 
     with tab5:
-        st.subheader("Bảng Đối soát Tính Toàn vẹn Dữ liệu (Reconciliation Matrix)")
+        st.subheader("Kiểm tra số liệu CSV nguồn và Dashboard BI")
+        st.caption("Các số liệu được đối chiếu với CSV bàn giao. Chưa xác nhận bằng truy vấn trên PostgreSQL đã nạp dữ liệu.")
         audit_df = pd.DataFrame([
-            {"Chỉ số kiểm toán": "Tổng bài cào thô", "CSDL PostgreSQL": "250 bài", "Dashboard BI": "250 bài", "Kết luận": "PASSED (Khớp 100%)"},
-            {"Chỉ số kiểm toán": "Bài độc nhất (sau SimHash)", "CSDL PostgreSQL": "247 bài", "Dashboard BI": "247 bài", "Kết luận": "PASSED (Khớp 100%)"},
-            {"Chỉ số kiểm toán": "Bài trùng lặp gắn cờ", "CSDL PostgreSQL": "3 bài (1.2%)", "Dashboard BI": "3 bài (1.2%)", "Kết luận": "PASSED (Khớp 100%)"},
-            {"Chỉ số kiểm toán": "Bài báo VietnamNet", "CSDL PostgreSQL": "200 bài", "Dashboard BI": "200 bài", "Kết luận": "PASSED (Khớp 100%)"},
-            {"Chỉ số kiểm toán": "Bài báo Dân Trí", "CSDL PostgreSQL": "29 bài", "Dashboard BI": "29 bài", "Kết luận": "PASSED (Khớp 100%)"},
-            {"Chỉ số kiểm toán": "Bài báo VnExpress", "CSDL PostgreSQL": "18 bài", "Dashboard BI": "18 bài", "Kết luận": "PASSED (Khớp 100%)"},
-            {"Chỉ số kiểm toán": "Tổng số URL tập ML", "CSDL PostgreSQL": "13.715 URL", "Dashboard BI": "13.715 URL", "Kết luận": "PASSED (Khớp 100%)"},
-            {"Chỉ số kiểm toán": "Số URL Phishing có nhãn", "CSDL PostgreSQL": "6.000 URL", "Dashboard BI": "6.000 URL", "Kết luận": "PASSED (Khớp 100%)"},
-            {"Chỉ số kiểm toán": "Số URL Lành tính đối chứng", "CSDL PostgreSQL": "7.715 URL", "Dashboard BI": "7.715 URL", "Kết luận": "PASSED (Khớp 100%)"}
+            {"Chỉ số kiểm toán": "Tổng bài cào thô", "CSV nguồn": "250 bài", "Dashboard BI": "250 bài", "Kết luận": "PASSED (CSV)"},
+            {"Chỉ số kiểm toán": "Bài độc nhất (sau SimHash)", "CSV nguồn": "247 bài", "Dashboard BI": "247 bài", "Kết luận": "PASSED (CSV)"},
+            {"Chỉ số kiểm toán": "Bài trùng lặp gắn cờ", "CSV nguồn": "3 bài (1.2%)", "Dashboard BI": "3 bài (1.2%)", "Kết luận": "PASSED (CSV)"},
+            {"Chỉ số kiểm toán": "Bài báo VietnamNet", "CSV nguồn": "200 bài", "Dashboard BI": "200 bài", "Kết luận": "PASSED (CSV)"},
+            {"Chỉ số kiểm toán": "Bài báo Dân Trí", "CSV nguồn": "29 bài", "Dashboard BI": "29 bài", "Kết luận": "PASSED (CSV)"},
+            {"Chỉ số kiểm toán": "Bài báo VnExpress", "CSV nguồn": "18 bài", "Dashboard BI": "18 bài", "Kết luận": "PASSED (CSV)"},
+            {"Chỉ số kiểm toán": "Tổng số URL tập ML", "CSV nguồn": "13.715 URL", "Dashboard BI": "13.715 URL", "Kết luận": "PASSED (CSV)"},
+            {"Chỉ số kiểm toán": "Số URL Phishing có nhãn", "CSV nguồn": "6.000 URL", "Dashboard BI": "6.000 URL", "Kết luận": "PASSED (CSV)"},
+            {"Chỉ số kiểm toán": "Số URL Lành tính đối chứng", "CSV nguồn": "7.715 URL", "Dashboard BI": "7.715 URL", "Kết luận": "PASSED (CSV)"}
         ])
         st.dataframe(audit_df, width="stretch")
 
