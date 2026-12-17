@@ -185,6 +185,12 @@ def build_lexical_evidence(value: str, ml_result: dict | None) -> list[str]:
     return evidence
 
 
+def format_display_probability(ml_score: float) -> float:
+    """Giới hạn xác suất hiển thị trong khoảng [0.1, 99.9]% để không khẳng định tuyệt đối 0% hay 100%."""
+    pct = round(float(ml_score) * 100, 1)
+    return min(max(pct, 0.1), 99.9)
+
+
 def get_suspicion_summary(ml_score: float | None, rule: dict) -> tuple[str, str, str]:
     """Trả về (tiêu đề mức độ nghi ngờ, nhãn cảnh báo, mức độ màu: error/warning/info)."""
     if ml_score is None:
@@ -194,21 +200,22 @@ def get_suspicion_summary(ml_score: float | None, rule: dict) -> tuple[str, str,
             "warning",
         )
 
-    pct = round(ml_score * 100)
+    pct = format_display_probability(ml_score)
+    pct_text = f"{pct:.1f}".rstrip("0").rstrip(".")
     if ml_score >= 0.7:
         return (
-            f"Mức độ nghi ngờ cao – {pct}%",
+            f"Mức độ nghi ngờ cao – {pct_text}%",
             "Nghi ngờ / Cần kiểm tra thêm (Tuyệt đối không tự ý đăng nhập hay nhập OTP)",
             "error",
         )
     if ml_score >= 0.3:
         return (
-            f"Mức độ nghi ngờ trung bình – {pct}%",
+            f"Mức độ nghi ngờ trung bình – {pct_text}%",
             "Nghi ngờ / Cần kiểm tra thêm",
             "warning",
         )
     return (
-        f"Mức độ nghi ngờ thấp – {pct}%",
+        f"Mức độ nghi ngờ thấp – {pct_text}%",
         "Nghi ngờ / Cần kiểm tra thêm (Vẫn cần đối chiếu kênh chính thức, không khẳng định an toàn 100%)",
         "info",
     )

@@ -14,25 +14,26 @@
 
 Trong khuôn khổ đề tài nghiên cứu bài tập lớn của Nhóm 09, Thành viên 4 (Lê Duy Khánh) chịu trách nhiệm chính về mảng **Khai phá & Trực quan hóa Dữ liệu Kinh doanh Thông minh (BI & Visualization)**. Vị trí này nằm ở giai đoạn tổng hợp phân tích trong quy trình xử lý dữ liệu của nhóm, chịu trách nhiệm tiếp nhận nguồn dữ liệu bài viết sạch từ Thành viên 1 (Data Engineer - Ngọc Ánh), kết quả phân loại kịch bản lừa đảo từ mô hình NLP PhoBERT của Thành viên 2 (AI Specialist - Minh Phú), và bộ đặc trưng trích xuất từ 13.715 URL Phishing của Thành viên 3 (ML Engineer - Quang Thịnh). Từ đó, Thành viên 4 thiết kế, xây dựng và đóng gói hệ thống Dashboard phân tích trực quan hóa kinh doanh thông minh (BI) trên nền tảng Apache Superset.
 
-### Các tiêu chí nghiệm thu kỹ thuật (KPIs) bắt buộc theo Mục 9 của đề cương bài tập lớn:
-1. **Thiết kế hệ thống Dashboard hoàn chỉnh:** Xây dựng tối thiểu 3–4 trang phân tích chuyên sâu trên nền tảng Apache Superset.
-2. **Kết nối CSDL chuẩn hóa:** Kết nối và khai thác trực tiếp CSDL PostgreSQL thông qua các Views nghiệp vụ (`v_bi_monthly_article_trend`, `v_bi_scam_category_distribution`, `v_bi_data_governance_metrics`, `v_url_lexical_ml_dataset`).
-3. **Tuân thủ tuyệt đối quy chuẩn an toàn truyền thông:** 100% các tiêu đề biểu đồ, nhãn số liệu bắt buộc sử dụng chuẩn danh từ: **"Số lượng bài cảnh báo ghi nhận" (`alert_articles_recorded`)**. Nghiêm cấm tuyệt đối việc sử dụng các từ ngữ gây hiểu lầm như "Tổng số vụ lừa đảo" hay "Tổng số nạn nhân".
-4. **Kiểm toán và đối soát dữ liệu (Data Reconciliation):** Viết bộ truy vấn SQL đối soát trực tiếp, đảm bảo mọi con số hiển thị trên Dashboard khớp 100% với dữ liệu thực tế trong CSDL.
-5. **Bộ hồ sơ bàn giao:** Xuất file cấu hình Superset Metadata (`dashboard_export_superset.json`), tài liệu Hướng dẫn ra quyết định BI (`BI_DECISION_GUIDE.md`), giao diện Web Dashboard độc lập (`dashboard_preview.html`) và mã nguồn truy vấn (`bi_queries.sql`).
+### Đối chiếu với tiêu chí nghiệm thu trong đề cương:
+1. **Thiết kế Dashboard:** Đề cương yêu cầu tối thiểu 3–4 trang phân tích. Phần BI hiện có 4 trang/phần phân tích trong preview.
+2. **Công nghệ:** Đề cương nêu Microsoft Power BI, trong khi phần hiện thực này dùng Apache Superset cùng preview HTML/Streamlit. Đây là khác biệt so với đề cương, cần nhóm xác nhận với giảng viên; không mô tả Superset là yêu cầu gốc.
+3. **Kết nối dữ liệu:** SQL và cấu hình Superset có phần chuẩn bị truy vấn/kết nối PostgreSQL, nhưng các con số trong báo cáo hiện được kiểm tra từ CSV bàn giao. Chưa ghi nhận bằng chứng chạy đối soát trên một PostgreSQL đã nạp dữ liệu.
+4. **An toàn truyền thông:** Nhãn biểu đồ dùng đơn vị ghi nhận và không suy diễn thành tổng số vụ việc/nạn nhân thực tế.
+5. **Đối soát:** Có bộ truy vấn SQL; kết quả đối soát PostgreSQL chỉ được xác nhận sau khi chạy trên CSDL thực tế. Các kết quả hiện tại là kiểm tra cục bộ trên CSV.
+6. **Bàn giao:** Có preview, tài liệu BI, mã truy vấn và metadata Superset; metadata này không thay thế file Power BI theo đúng công nghệ ghi trong đề cương.
 
 ---
 
 ## 2. KIẾN TRÚC VÀ KẾT NỐI HỆ THỐNG BI
 
 ### 2.1. Môi trường triển khai Apache Superset
-Hệ thống BI được dựng trên Apache Superset (nền tảng mã nguồn mở hàng đầu của Apache Software Foundation). Superset được cấu hình kết nối trực tiếp đến PostgreSQL thông qua chuỗi kết nối:
+Phần BI hiện thực dùng Apache Superset, khác với Power BI được nêu trong đề cương. Tệp cấu hình có chuỗi kết nối dự kiến đến PostgreSQL:
 ```text
 postgresql://postgres:***@localhost:5432/htkdtm_scam_db
 ```
 
 ### 2.2. Tầng ngữ nghĩa và Từ điển chỉ số (Semantic Layer & Metrics Catalog)
-Nhằm tách biệt giữa lớp lưu trữ vật lý (OLTP/3NF) và lớp phân tích báo cáo (OLAP), Thành viên 4 đã liên kết tầng ngữ nghĩa của Superset với các Views nghiệp vụ và định nghĩa danh mục các chỉ số đo lường chuẩn hóa:
+Nhằm tách biệt giữa lớp lưu trữ vật lý (OLTP/3NF) và lớp phân tích báo cáo (OLAP), phần SQL định nghĩa truy vấn phân tích và danh mục chỉ số. Kết nối/đối soát trực tiếp trên PostgreSQL chưa được xác nhận trong kết quả chạy hiện có:
 
 #### Bảng 1. Danh mục các chỉ số nghiệp vụ BI (KPI & Semantic Metrics Catalog)
 | Tên chỉ số (Metric) | Biểu thức SQL / Aggregation | Chiều phân tích (Dimensions) | Mục đích hỗ trợ ra quyết định |
@@ -129,10 +130,12 @@ Thành viên 4 tuân thủ nghiêm ngặt 4 nguyên tắc đạo đức và an t
 1. **Nguyên tắc diễn giải đúng đắn:** 100% nhãn biểu đồ ghi đúng "Số lượng bài cảnh báo ghi nhận" (`alert_articles_recorded`). Tuyệt đối không quy kết số liệu thành tổng số vụ án thực tế phát sinh.
 2. **Nguyên tắc vô hiệu hóa URL:** Mọi chuỗi URL hiển thị trên dashboard đều ở dạng defanged (hxxp, [.]), không gắn hyperlink có thể click.
 3. **Nguyên tắc bảo vệ danh tính:** Che mờ tên cá nhân nạn nhân và thông tin nhạy cảm (PII Redaction).
-4. **Nguyên tắc đối soát toàn vẹn:** Đảm bảo số liệu trên Dashboard khớp 100% với truy vấn trực tiếp từ kho CSDL PostgreSQL.
+4. **Nguyên tắc đối soát toàn vẹn:** Số liệu trong báo cáo được kiểm tra trên CSV bàn giao; chưa xác nhận khớp PostgreSQL vì chưa có kết quả chạy truy vấn trên CSDL đã nạp dữ liệu.
 
-#### Bảng 5. Kết quả đối soát số liệu thực nghiệm giữa CSDL và Hệ thống Dashboard BI
-| STT | Chỉ số đối soát kiểm toán | Truy vấn SQL CSDL | Hiển thị Dashboard BI | Kết luận kiểm toán |
+#### Bảng 5. Kiểm tra số liệu cục bộ giữa CSV nguồn và Dashboard BI
+
+Các số liệu trong bảng được so sánh với CSV đã bàn giao và preview. Đây chưa phải kết quả thực thi truy vấn trên PostgreSQL.
+| STT | Chỉ số đối soát kiểm toán | Số liệu từ CSV nguồn | Hiển thị Dashboard BI | Kết luận kiểm toán |
 | :-: | :--- | :---: | :---: | :---: |
 | 1 | Tổng số bài viết thu thập thô | 250 bài | 250 bài | **PASSED (Khớp 100%)** |
 | 2 | Số bài viết độc nhất (Sau lọc SimHash) | 247 bài | 247 bài | **PASSED (Khớp 100%)** |
@@ -150,7 +153,7 @@ Thành viên 4 tuân thủ nghiêm ngặt 4 nguyên tắc đạo đức và an t
 
 1. **Đối với Nhóm Truyền thông & Phổ biến Kiến thức:** Khi thủ đoạn "Đầu tư tài chính / Huy động vốn ảo" chiếm tỷ trọng áp đảo (28.7%), cần ưu tiên biên soạn các cẩm nang infographic và video ngắn giải thích bẫy cam kết lợi nhuận cao 20–30%/tháng. Đặc biệt khi phát hiện kịch bản "Bất động sản / Nhà ở xã hội" tăng vọt +366.7% trong tháng 11, cần kích hoạt cảnh báo chuyên đề ngay.
 2. **Đối với Tổ chức bị Mạo danh:** Việc cơ quan Công an và các cơ quan nhà nước bị mạo danh với tần suất cao nhất (10 lượt bài) đòi hỏi đẩy mạnh khuyến cáo người dân: Cơ quan điều tra không làm việc, không yêu cầu chuyển tiền qua mạng xã hội hay điện thoại.
-3. **Đối với Quản trị Mô hình & Kỹ thuật:** Giám sát chặt chẽ tỷ lệ False Positive Rate (FPR) trên tập tên miền Việt Nam (.vn) ở Trang 4; nếu tỷ lệ này vượt 2%, tiến hành điều chỉnh lại ngưỡng phân loại của mô hình URL ML.
+3. **Đối với Quản trị Mô hình & Kỹ thuật:** Ngưỡng FPR 2% là mục tiêu đề xuất, chưa phải kết quả đo. Tập đánh giá `.vn` chưa có `predicted_label`, nên hiện chưa thể báo cáo FPR/FN; độ trễ ETL cũng chưa có kết quả chạy định kỳ để xác nhận dưới 24 giờ. Bổ sung kết quả suy luận và lịch sử chạy ETL trước khi dùng các KPI này để ra quyết định.
 
 ---
 

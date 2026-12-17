@@ -29,11 +29,31 @@ NAME2DESC = {v[0]: (v[1], v[2]) for v in GROUPS.values()}
 _cache = {}
 
 
+def _patch_sklearn_compat(obj):
+    """Bổ sung thuộc tính mặc định khi nạp mô hình scikit-learn cũ hơn trên bản 1.9+."""
+    from sklearn.preprocessing import MaxAbsScaler
+    if isinstance(obj, MaxAbsScaler) and not hasattr(obj, "clip"):
+        obj.clip = False
+    if hasattr(obj, "steps"):
+        for _, step in obj.steps:
+            _patch_sklearn_compat(step)
+    if hasattr(obj, "transformer_list"):
+        for _, trans in obj.transformer_list:
+            _patch_sklearn_compat(trans)
+
+
+def _load_tfidf_bundle():
+    bundle = joblib.load(TFIDF_PATH)
+    if isinstance(bundle, dict) and "model" in bundle:
+        _patch_sklearn_compat(bundle["model"])
+    return bundle
+
+
 def _load():
     if "kind" in _cache:
         return _cache
     if os.environ.get("NLP_MODEL", "tfidf") != "phobert":
-        _cache.update(kind="tfidf", bundle=joblib.load(TFIDF_PATH))
+        _cache.update(kind="tfidf", bundle=_load_tfidf_bundle())
         return _cache
     try:
         import torch
@@ -45,7 +65,7 @@ def _load():
                       model=AutoModelForSequenceClassification.from_pretrained(PHOBERT_DIR).float().eval())  # trọng số lưu fp16 cho nhẹ
     except Exception as e:  # không có torch hoặc chưa có trọng số
         print("[predict] Dùng TF-IDF + LR vì:", e, file=sys.stderr)
-        _cache.update(kind="tfidf", bundle=joblib.load(TFIDF_PATH))
+        _cache.update(kind="tfidf", bundle=_load_tfidf_bundle())
     return _cache
 
 
